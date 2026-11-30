@@ -1,6 +1,6 @@
 #' Generate survey length and age comps for lingcod
 #'
-#' @details This function is a wrapper for get_raw_comps() and other similar functions from `nwfscSurvey`. It produces raw and expanded length and age comps plus CAAL for north and south lingcod stocks.  
+#' @details This function is a wrapper for get_raw_comps() and other similar functions from `nwfscSurvey`. It produces raw and expanded length and age comps plus CAAL for north and south lingcod stocks.
 #' @param setup A dataframe of which sexes, areas, and datasets you want comps for.
 #' @param strata_wcgbts Dataframe of stratum boundaries for WCGBTS
 #' @param strata_triennial_early Dataframe of stratum boundaries for Triennial early period (1980-1986)
@@ -55,6 +55,10 @@ survey_comps <- function(
     ds <- row_cfg$dataset
     ar <- row_cfg$area
 
+    # within loop adjust the input_n_method; 
+    # should be "total_samples" if it's hook and line and "stewart_hamel" if anything else
+    curr_input_n_method <- ifelse(ds == "HKL", "total_samples", input_n_method)
+
     cat("\n----------------------------------------\n")
     cat("Processing:", ds, "| Area:", ar, "\n")
     cat("----------------------------------------\n")
@@ -65,6 +69,8 @@ survey_comps <- function(
       bio_l <- bio.WCGBTS
       bio_a <- bio.WCGBTS
       catch_df <- catch.WCGBTS
+      input_n_method <- curr_input_n_method
+
     } else if (ds == "Triennial") {
       fleet_num <- get_fleet("Tri")$num
       bio_l <- bio.Triennial$length_data[
@@ -84,6 +90,8 @@ survey_comps <- function(
       catch_df <- catch.Triennial[
         grepl("lingcod", catch.Triennial$Common_name, ignore.case = TRUE),
       ]
+      input_n_method <- curr_input_n_method
+
     } else if (ds == "HKL") {
       fleet_num <- get_fleet("Hook")$num
       hkl_bio <- bio.HKL$bio_data
@@ -93,7 +101,7 @@ survey_comps <- function(
       bio_l <- hkl_bio
       bio_a <- hkl_bio
       catch_df <- NULL
-      input_n_method <- "total_samples" # special for hook and line survey
+      input_n_method <- curr_input_n_method
     }
 
     # Subset data to north or south
@@ -156,7 +164,7 @@ survey_comps <- function(
         data = bio_l_sub,
         comp_bins = len_bins,
         comp_column_name = "Length_cm",
-        input_n_method = input_n_method,
+        input_n_method = curr_input_n_method,
         two_sex_comps = two_sex,
         month = month,
         fleet = fleet_num,
@@ -196,7 +204,7 @@ survey_comps <- function(
               catch_data = catch_sub[catch_sub$Year <= 1986, ],
               comp_bins = len_bins,
               comp_column_name = "Length_cm",
-              input_n_method = input_n_method,
+              input_n_method = curr_input_n_method,
               two_sex_comps = two_sex,
               month = month,
               fleet = fleet_num,
@@ -215,7 +223,7 @@ survey_comps <- function(
               catch_data = catch_sub[catch_sub$Year >= 1989, ],
               comp_bins = len_bins,
               comp_column_name = "Length_cm",
-              input_n_method = input_n_method,
+              input_n_method = curr_input_n_method,
               two_sex_comps = two_sex,
               month = month,
               fleet = fleet_num,
@@ -238,7 +246,7 @@ survey_comps <- function(
             catch_data = catch_sub,
             comp_bins = len_bins,
             comp_column_name = "Length_cm",
-            input_n_method = input_n_method,
+            input_n_method = curr_input_n_method,
             two_sex_comps = two_sex,
             month = month,
             fleet = fleet_num,
@@ -281,7 +289,7 @@ survey_comps <- function(
           data = bio_a_valid,
           comp_bins = age_bins,
           comp_column_name = "Age_years",
-          input_n_method = input_n_method,
+          input_n_method = curr_input_n_method,
           two_sex_comps = two_sex,
           month = month,
           fleet = fleet_num,
@@ -320,7 +328,7 @@ survey_comps <- function(
                 catch_data = catch_sub[catch_sub$Year <= 1986, ],
                 comp_bins = age_bins,
                 comp_column_name = "Age_years",
-                input_n_method = input_n_method,
+                input_n_method = curr_input_n_method,
                 two_sex_comps = two_sex,
                 month = month,
                 fleet = fleet_num,
@@ -339,7 +347,7 @@ survey_comps <- function(
                 catch_data = catch_sub[catch_sub$Year >= 1989, ],
                 comp_bins = age_bins,
                 comp_column_name = "Age_years",
-                input_n_method = input_n_method,
+                input_n_method = curr_input_n_method,
                 two_sex_comps = two_sex,
                 month = month,
                 fleet = fleet_num,
@@ -362,7 +370,7 @@ survey_comps <- function(
               catch_data = catch_sub,
               comp_bins = age_bins,
               comp_column_name = "Age_years",
-              input_n_method = input_n_method,
+              input_n_method = curr_input_n_method,
               two_sex_comps = two_sex,
               month = month,
               fleet = fleet_num,
