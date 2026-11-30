@@ -295,25 +295,26 @@ all_comps_combined <- survey_comps(
 
 # Give the comps data objects specific names and freeze them as data objects internal to lingcod pkg:
 # These have both 'combined_sexes' and 'two_sex' as list elements, so you will have to select one.
-# I believe the 2021 assessment combines the sexes.
+# I believe the 2021 assessment combines the sexes using sex = 3, and so these too have that style.
+# These output both sexed and unsexed comps where both exist. 
 
-ageCAAL_N_WCGBTS <- all_comps_combined$WCGBTS$north$caal
-ageCAAL_S_WCGBTS <- all_comps_combined$WCGBTS$south$caal
-ageCAAL_N_Triennial <- all_comps_combined$Triennial$north$caal
-ageCAAL_S_Triennial <- all_comps_combined$Triennial$south$caal
-ageCAAL_S_HKL <- all_comps_combined$HKL$south$caal
+ageCAAL_N_WCGBTS <- all_comps_combined$WCGBTS$north$caal$raw
+ageCAAL_S_WCGBTS <- all_comps_combined$WCGBTS$south$caal$raw
+ageCAAL_N_Triennial <- all_comps_combined$Triennial$north$caal$raw
+ageCAAL_S_Triennial <- all_comps_combined$Triennial$south$caal$raw
+ageCAAL_S_HKL <- all_comps_combined$HKL$south$caal$raw
 
-ageComp_N_WCGBTS <- all_comps_combined$WCGBTS$north$age
-ageComp_S_WCGBTS <- all_comps_combined$WCGBTS$south$age
-ageComp_N_Triennial <- all_comps_combined$Triennial$north$age
-ageComp_S_Triennial <- all_comps_combined$Triennial$south$age
-ageComp_S_HKL <- all_comps_combined$HKL$south$age
+ageCompN_WCGBTS <- all_comps_combined$WCGBTS$north$age$two_sex$expanded
+ageCompS_WCGBTS <- all_comps_combined$WCGBTS$south$age$two_sex$expanded
+ageCompN_Triennial <- all_comps_combined$Triennial$north$age$two_sex$expanded
+ageCompS_Triennial <- all_comps_combined$Triennial$south$age$two_sex$expanded
+ageCompS_HKL <- all_comps_combined$HKL$south$age$two_sex$raw
 
-lenComp_N_WCGBTS <- all_comps_combined$WCGBTS$north$length
-lenComp_S_WCGBTS <- all_comps_combined$WCGBTS$south$length
-lenComp_N_Triennial <- all_comps_combined$Triennial$north$length
-lenComp_S_Triennial <- all_comps_combined$Triennial$south$length
-lenComp_S_HKL <- all_comps_combined$HKL$south$length
+lenCompN_WCGBTS <- all_comps_combined$WCGBTS$north$length$two_sex$expanded
+lenCompS_WCGBTS <- all_comps_combined$WCGBTS$south$length$two_sex$expanded
+lenCompN_Triennial <- all_comps_combined$Triennial$north$length$two_sex$expanded
+lenCompS_Triennial <- all_comps_combined$Triennial$south$length$two_sex$expanded
+lenCompS_HKL <- all_comps_combined$HKL$south$length$two_sex$raw
 
 # Save datasets to package with usethis:
 usethis::use_data(
@@ -322,18 +323,18 @@ usethis::use_data(
   ageCAAL_N_Triennial,
   ageCAAL_S_Triennial,
   ageCAAL_S_HKL,
-
-  ageComp_N_WCGBTS,
-  ageComp_S_WCGBTS,
-  ageComp_N_Triennial,
-  ageComp_S_Triennial,
-  ageComp_S_HKL,
-
-  lenComp_N_WCGBTS,
-  lenComp_S_WCGBTS,
-  lenComp_N_Triennial,
-  lenComp_S_Triennial,
-  lenComp_S_HKL
+  
+  ageCompN_WCGBTS,
+  ageCompS_WCGBTS,
+  ageCompN_Triennial,
+  ageCompS_Triennial,
+  ageCompS_HKL,
+  
+  lenCompN_WCGBTS,
+  lenCompS_WCGBTS,
+  lenCompN_Triennial,
+  lenCompS_Triennial,
+  lenCompS_HKL
 )
 
 ###############################################################################
