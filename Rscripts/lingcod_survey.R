@@ -270,13 +270,13 @@ grDevices::dev.off()
 
 # Setup areas and datasets for length and age comps
 comps_setup <- data.frame(
-  area = c("north", "north", "north", "south", "south", "south"),
-  dataset = c("WCGBTS", "Triennial", "HKL", "WCGBTS", "Triennial", "HKL"),
-  do_combined_sexes = c(TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
-  do_two_sex = c(TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
-  expand_length = c(TRUE, TRUE, FALSE, TRUE, TRUE, FALSE),
-  expand_age = c(TRUE, TRUE, FALSE, TRUE, TRUE, FALSE),
-  expand_caal = c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE)
+  area = c("north", "north", "south", "south", "south"),
+  dataset = c("WCGBTS", "Triennial", "WCGBTS", "Triennial", "HKL"),
+  do_combined_sexes = c(TRUE, TRUE, TRUE, TRUE, TRUE),
+  do_two_sex = c(TRUE, TRUE, TRUE, TRUE, TRUE),
+  expand_length = c(TRUE, TRUE, TRUE, TRUE, FALSE),
+  expand_age = c(TRUE, TRUE, TRUE, TRUE, FALSE),
+  expand_caal = c(FALSE, FALSE, FALSE, FALSE, FALSE)
 )
 
 all_comps_combined <- survey_comps(
@@ -600,10 +600,16 @@ file.rename(
 # * Hook and Line (south only)
 # * * Length
 nwfscSurvey::plot_bio_patterns(
-  data = bio.HKL$bio_data,
+  data = bio.HKL$bio_data[
+    which(
+      bio.HKL$bio_data$Latitude_dd < breaks_lat["40-10"] &
+        bio.HKL$bio_data$Depth_m < 400
+    ),
+  ],
   col_name = "Length_cm",
   dir = "data_output/NOAA surveys"
 )
+
 f <- list.files(
   "data_output/NOAA surveys",
   pattern = "^Length_cm_by_",
@@ -616,7 +622,12 @@ file.rename(
 
 # * * Age
 nwfscSurvey::plot_bio_patterns(
-  data = bio.HKL$bio_data[!is.na(bio.HKL$bio_data$age), ],
+  data = bio.HKL$bio_data[which(
+      bio.HKL$bio_data$Latitude_dd < breaks_lat["40-10"] &
+      bio.HKL$bio_data$Depth_m < 400 &
+      !is.na(bio.HKL$bio_data$age)
+  ),
+  ],
   col_name = "Age",
   dir = "data_output/NOAA surveys"
 )
