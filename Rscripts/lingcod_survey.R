@@ -124,10 +124,16 @@ if (pull_fresh) {
   )
 } #/ data download
 
-# Patch specific to hook and line survey -----------------------------------------
-# if the colnames are in snake case, update so that the function below will work
+# Little colname edits specific to hook and line survey ----------------------------
+# The bio data column names from nwfscSurvey::pull_hkl_cache() are in snake case; update data colnames so plotting functions will work:
+
+# Change col names for age and length
 names(bio.HKL$bio_data)[names(bio.HKL$bio_data) == "age_years"] <- "Age_years"
 names(bio.HKL$bio_data)[names(bio.HKL$bio_data) == "length_cm"] <- "Length_cm"
+
+# Make new columns for Latitude and depth so plotting functions will work for HKL data
+bio.HKL$bio_data$Latitude_dd <- bio.HKL$bio_data$drop_latitude_degrees
+bio.HKL$bio_data$Depth_m <- bio.HKL$bio_data$drop_depth_meters
 
 ###############################################################################
 # Strata for index calculation and length/age comps
@@ -591,10 +597,6 @@ file.rename(
 )
 
 # * Hook and Line (south only)
-# Make the columns for HKL the same as for the other surveys
-bio.HKL$bio_data$Latitude_dd <- bio.HKL$bio_data$drop_latitude_degrees
-bio.HKL$bio_data$Depth_m <- bio.HKL$bio_data$drop_depth_meters
-
 # * * Length
 nwfscSurvey::plot_bio_patterns(
   data = bio.HKL$bio_data,
@@ -789,8 +791,8 @@ nwfscSurvey::plot_sex_ratio(
 nwfscSurvey::plot_sex_ratio(
   data = bio.HKL$bio_data[
     which(
-      bio.HKL$bio_data$drop_latitude_degrees < breaks_lat["40-10"] &
-        bio.HKL$bio_data$drop_depth_meters < 400
+      bio.HKL$bio_data$Latitude_dd < breaks_lat["40-10"] &
+        bio.HKL$bio_data$Depth_m < 400
     ),
   ],
   dir = "data_output/NOAA surveys",
