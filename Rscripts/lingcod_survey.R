@@ -13,15 +13,16 @@ pull_fresh <- FALSE
 
 # North model: north base
 # 2021.n.023.001_fixWAreccatchhistory   | 2021 north base used throughout report
+ling_inputs <- get_inputs_ling(
+  area = "n",
+  dir = "models/models from previous years/2021.n.023.001_fixWAreccatchhistory"
+)
 
 # South model: south base
 # 2021.s.018.001_fixTri3 | 2021 south base used throughout report
-
 ling_inputs <- get_inputs_ling(
-  area = "n",
-  id = "2021.n.023.001_fixWAreccatchhistory"
-)
-ling_inputs <- get_inputs_ling(area = "s", id = "2021.s.018.001_fixTri3")
+  area = "s", 
+  dir = "models/models from previous years/2021.s.018.001_fixTri3")
 
 #### Helper objects - Some holdover from 2021 script but keeping here.
 #Can clean up later
