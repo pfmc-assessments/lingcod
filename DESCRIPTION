@@ -12,7 +12,6 @@ Authors@R:
            email = "brian.langseth@noaa.gov", 
            role = c("aut"),
            comment = c(ORCID = "0000-0002-9901-6146"))
-
 Description: Work up data and document decisions made when determining the 
     status of lingcod off of the US West Coast in 2027.
 License: `use_mit_license()`, `use_gpl3_license()` or friends to pick a
