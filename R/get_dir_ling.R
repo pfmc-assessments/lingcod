@@ -41,9 +41,9 @@ get_dir_ling <- function(
     }
   }
 
-  # list model directories
-  model_dirs <- dir("models")
-  model_dirs <- model_dirs[file.info(file.path("models", model_dirs))$isdir]
+  # list model directories within models
+  model_dirs <- list.dirs("models", recursive = TRUE, full.names = TRUE)
+  model_dir_names <- basename(model_dirs)
 
   # get string for model id (as decided in issue #32)
   if (is.null(id)) {
@@ -60,7 +60,7 @@ get_dir_ling <- function(
   dir <- NULL
   # loop over values to preserve the order of the values in id (or originating inputs)
   for (i in seq_along(id)) {
-    dir <- c(dir, model_dirs[startsWith(model_dirs, id[i])])
+    dir <- c(dir, model_dirs[startsWith(model_dir_names, id[i])])
   }
 
   if (length(dir) == 0) {
@@ -73,6 +73,5 @@ get_dir_ling <- function(
     cli::cli_bullets(list("id = {id_text}", "dir = {dir_text}"))
   }
 
-  dir <- file.path("models", dir)
   return(dir)
 }
