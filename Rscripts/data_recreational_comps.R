@@ -848,8 +848,8 @@ usethis::use_data(ageCAAL_N_WA_Rec, overwrite = TRUE)
 
 ageCAAL_or <- nwfscSurvey::get_raw_caal(
   data = out_age |> dplyr::filter(state %in% "OR"),
-  len_bins = len_bins,
-  age_bins = age_bins,
+  len_bins = len_bin,
+  age_bins = age_bin,
   length_column_name = "length_cm",
   age_column_name = "age",
   month = 7,
