@@ -6,23 +6,21 @@
 # Created by Brian Langseth
 ############################################################################################
 #Questions:
-#1. Do we need CAAL? Previous assessment did not do it. [Not at this time - From 2021]
-#2. What to do with released fish? Set partition to be separate for each? [Exclude released. SS3 assumes partition 0 even if use partition 2 because dont have separate comps]
-#May need to revisit this with how we model discards
-#3. What about the 0.2 cm fish in CA 2003? [Exclude]
-#4. Fleet timings (7), numbers (WA = 3, OR = 4, CA = 5), age error (1) DONE
+#1. Fleet timings set to 7, numbers WA = 3, OR = 4, CA = 5, and age error = 1
 
 #Notable changes from last assessment
-#1. Using PORT GROUP to splint N/S of 40'10 where previously was COUNTY NUMBER.
+#1. Using PORT GROUP to split N/S of 40'10 where previously was COUNTY NUMBER.
 #Assigns some Humboldt county records to South area now. About 20% of north records
 #now assigned to south.
+#2. Using recfintools for data processing. 
+#3. 
 
 #TODOs:
 #Will fill in later
 
 
 #Install the recfintools package from github
-remotes::install_github("pfmc-assessments/recfintools")
+remotes::install_github("pfmc-assessments/recfintools@v0.1.0")
 library(recfintools)
 
 #Load all lingcod package files
@@ -71,6 +69,11 @@ bds_mrfss <- recfintools::clean_bds(data = bds_mrfss, clean = FALSE, verbose = T
 cahist = read.csv(file.path(dir, "data-raw", "Recreational", "CA_rec_historical_length.csv"), header = TRUE)
 #Add in CalPoly data
 calpoly = data.frame(readxl::read_excel(file.path(dir,"data-raw", "Recreational", "Cal Poly LCOD lengths.xlsx"), sheet = "cal poly lingcod lengths", na = "NULL"))
+
+#Note that debWV data does go north of 40'10 but given it is not used as a separate
+#fleet in the north, was not included for the comps
+
+#TODO: Confirm no more historical data is available
 
 
 ############################################################################################
@@ -136,6 +139,16 @@ bds_recent_len <- bds_recent_len |>
   dplyr::mutate(
     sex = dplyr::if_else(
       RECFIN_SEX_CODE %in% c("N", NA), "U", RECFIN_SEX_CODE)
+  )
+
+#Add a water area field to test comps for non ocean areas
+bds_recent_len <- bds_recent_len |>
+  dplyr::mutate(
+    area = dplyr::case_when(
+      grepl("OCEAN", AGENCY_WATER_AREA_NAME) ~ "ocean",
+      state == "WA" & remove == "no" ~ "ocean", #these are non Puget Sound records
+      TRUE ~ "non ocean"
+    )
   )
 
 ##
@@ -220,6 +233,15 @@ bds_mrfss <- bds_mrfss |>
 #TODO: Confirm with Budrick and F_Sex = 3, 4, and 8 are indeed unknown. 3 and 4  
 #are from Oregon. 
 
+#Add a water area field to test comps for non ocean areas.
+bds_mrfss <- bds_mrfss |>
+  dplyr::mutate(
+    area = dplyr::case_when(
+      grepl("OCEAN", AREA_NAME) ~ "ocean",
+      TRUE ~ "non ocean"
+    )
+  )
+
 
 ##
 #California MRFSS data
@@ -267,6 +289,7 @@ cahist <- cahist |>
       TRUE ~ "Unk"
     )
   )
+cahist$area <- "ocean"
 
 #Add variables to calPoly dataset to create common dataset
 calpoly$year <- calpoly$year
@@ -279,10 +302,9 @@ calpoly[which(calpoly$Sex %in% "f"), "sex"] <- "F"
 calpoly[is.na(calpoly$Sex), "sex"] <- "U"
 calpoly$disp = "retained"
 calpoly[which(calpoly$Fate %in% c("ra","RA","RD","RU")), "disp"] = "released"
-calpoly$mode <- "PC" #TODO: Need to confirm this.
+calpoly$mode <- "PC" #Confirmed with Melissa this is PC only.
 calpoly$length_cm <- calpoly$Length 
-
-#TODO: Need to add mode to calPoly. Confirm with Melissa which it is.
+calpoly$area <- "ocean"
 
 
 ###############
@@ -301,7 +323,7 @@ table(bds_recent_len$year, bds_recent_len$state, bds_recent_len$remove)
 table(bds_recent_age$year, bds_recent_age$state, bds_recent_age$remove)
 table(bds_mrfss$year, bds_mrfss$state, bds_mrfss$remove)
 
-len_fields <- c("year", "state", "stock", "mode", "sex", "length_cm", "disp", "source")
+len_fields <- c("year", "state", "stock", "mode", "area", "sex", "length_cm", "disp", "source")
 age_fields <- c("year", "state", "stock", "mode", "sex", "age", "length_cm", "disp", "source")
 
 ####
@@ -313,6 +335,9 @@ out <- rbind(bds_recent_len[bds_recent_len$remove %in% "no", len_fields],
              calpoly[, len_fields])
 
 out_age = bds_recent_age[bds_recent_age$remove %in% "no", age_fields]
+
+#TODO: Would be ideal to match ages to lengths so that bad lengths that are removed
+#dont have their ages kept. 
 
 
 ############################################################################################
@@ -354,15 +379,27 @@ ggplot(out, aes(length_cm, fill = disp, color = disp)) +
 table(out$year, out$disp) #releases since 2003 but pretty consistent over time
 
 #Compare across primary modes
+ggplot(out[out$mode %in% c("PR", "PC", "Other", "UNK"),], aes(length_cm, fill = mode, color = mode)) + 
+  facet_wrap(facets = c("sex","state")) + 
+  geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5)
 ggplot(out[out$mode %in% c("PR", "PC", "Other"),], aes(length_cm, fill = mode, color = mode)) + 
   facet_wrap(facets = c("sex","state")) + 
   geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5)
+#Now add a line of "all data" to these to show there is little effect of removal
+ggplot(out[out$mode %in% c("PR", "PC", "Other", "UNK"),], aes(length_cm, fill = mode, color = mode)) +
+  facet_wrap(facets = c("sex", "state")) +
+  geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5) +
+  geom_density(data = out, aes(x = length_cm, color = "All Data"), 
+               inherit.aes = FALSE, fill = NA, color = "black", adjust = 0.5)
 #The slight differences between charter and private are mostly with released fish
 temp = out[out$disp=="retained",]
+ggplot(temp[temp$mode %in% c("PR", "PC", "Other", "UNK"),], aes(length_cm, fill = mode, color = mode)) + 
+  facet_wrap(facets = c("sex","state")) + 
+  geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5)
 ggplot(temp[temp$mode %in% c("PR", "PC", "Other"),], aes(length_cm, fill = mode, color = mode)) + 
   facet_wrap(facets = c("sex","state")) + 
   geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5)
-#Very few "other" gear so can just remove that and replot - Shows PC and PR are similar
+#Very few "other" and "UNK" gear so can just remove that and replot - Shows PC and PR are similar
 table(out$source, out$mode) 
 ggplot(out[out$mode %in% c("PR", "PC"),], aes(length_cm, fill = mode, color = mode)) + 
   facet_wrap(facets = c("sex","state")) + 
@@ -410,13 +447,40 @@ ggplot(out[out$state=="CA",], aes(length_cm, fill = source, color = source)) +
   geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5)
 # grDevices::dev.off()
 
+#Compare across ocean and non-ocean areas
+ggplot(out, aes(length_cm, fill = area, color = area)) + 
+  facet_wrap(facets = c("sex","state")) + 
+  geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5)
+#Non ocean records are spread across modes and dispositions
+table(out$area, out$disp)
+table(out$area, out$mode, out$state)
+#Compare with just main records (retained and PC/PR mode) and add overall line
+ggplot(out[out$disp %in% "retained" & out$mode %in% c("PR", "PC"),], 
+       aes(length_cm, fill = area, color = area)) + 
+  facet_wrap(facets = c("sex","state")) + 
+  geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5)
+#Not really different than if include all records (now adding overall line)
+ggplot(out, aes(length_cm, fill = area, color = area)) + 
+  facet_wrap(facets = c("sex","state")) + 
+  geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5) +
+  geom_density(data = out, aes(x = length_cm, color = "All Data"), 
+               inherit.aes = FALSE, fill = NA, color = "black", adjust = 0.5)
+#Sample size for non-ocean is a small component and spread out over time
+table(out$area, out$state)
+table(out$year, out$area, out$state)
+
+
 #--------- exploratory figures done. Add more later as needed.
 
-# Remove released fish
+# Remove released fish - see issue #240 for rationale
 print(paste("Removed",length(which(out$disp == "released")), "released records"))
 out = out[out$disp %in% c("retained"), ]
 
-#Remove CalPoly data for lengths comps - TODO: Confirm with Melissa
+#Remove CalPoly data for lengths comps.
+#The reason is that calPoly supplements CRFS sampling and so any retained
+#fish could be duplicated by CRFS dockside samplers. The benefit of this 
+#data is to have the released information. Since not using released, dont
+#need the retained portion of this data. 
 out = out[-grep("calPoly", out$source),]
 
 #Set aside data from DebWV because it uses both retained and released fish
@@ -424,7 +488,14 @@ out = out[-grep("calPoly", out$source),]
 out_deb = out[which(out$source %in% "ca_hist CPFV-Onboard Data"),] 
 out = out[-which(out$source %in% "ca_hist CPFV-Onboard Data"),] 
 
-#TO DO: figure out wehther deb data is within mrfss
+#Remove non primary mode records (non PR/PC) - see issue #240 for rationale
+print(paste("Removed", length(which(out$mode %in% c("Other", "UNK"))), "non PC/PR records"))
+out = out[out$mode %in% c("PR", "PC"), ]
+
+#Remove non ocean areas - see issue #240 for rationale
+print(paste("Removed", length(which(out$area %in% c("non ocean"))), "non ocean records"))
+out = out[out$area %in% c("ocean"), ]
+
 
 
 ###############
@@ -451,6 +522,26 @@ out_age = out_age[-remove, ]
 #Any odd lengths for CAAL processing using the same ranges as for length data? Nope
 remove = which(out_age$length_cm > 200 | out_age$length_cm < 8) 
 out_age[remove,]
+
+#-------Exploratory age figures
+
+#Compare across primary modes
+ggplot(out_age, aes(age, fill = mode, color = mode)) + 
+  facet_wrap(facets = c("sex","state")) + 
+  geom_density(alpha = 0.4, lwd = 0.8, adjust = 0.5) +
+  geom_density(data = out_age, aes(x = age, color = "All Data"), 
+               inherit.aes = FALSE, fill = NA, color = "black", adjust = 0.5) +
+  coord_cartesian(xlim = c(0, 10))
+#Sample sizes are pretty small for UNK and other, and really only for a few years in washington
+table(out_age$year, out_age$mode, out_age$state)
+table(out_age$mode, out_age$sex, out_age$state)
+
+#--------- exploratory figures done. Add more later as needed.
+
+#Remove non primary mode records (non PR/PC) - 
+#see issue #240 for rationale
+print(paste("Removed", length(which(out_age$mode %in% c("Other", "UNK"))), "non PC/PR records"))
+out_age = out_age[out_age$mode %in% c("PR", "PC"), ]
 
 
 ############################################################################################
@@ -641,11 +732,9 @@ usethis::use_data(lenCompS_Deb, overwrite = TRUE)
 
 
 
-
 #########
 #Age comps
 #########
-
 
 ##
 #Washington
@@ -719,6 +808,7 @@ ageCompN_OR_Rec = afs_or
 usethis::use_data(ageCompN_OR_Rec, overwrite = TRUE)
 
 
+
 #########
 #CAAL comps
 #########
@@ -779,292 +869,3 @@ file.rename(
 
 ageCAAL_N_OR_Rec = ageCAAL_or
 usethis::use_data(ageCAAL_N_OR_Rec, overwrite = TRUE)
-
-
-
-
-
-
-
-############################################################################################
-#	Washington fleet recreational length and age comps
-############################################################################################
-
-
-
-
-
-lsubdir = file.path(dir, "data-raw", "lenComps", "Rec")
-dir.create(file.path(lsubdir), showWarnings = FALSE, recursive = TRUE)
-
-wa = out[which(out$State == "WA"), ]
-wa$Length_cm = wa$Length
-
-# create a table of the samples available by year
-wa$Trawl_id = 1:nrow(wa)
-nwfscSurvey::GetN.fn(dir = file.path(lsubdir), dat = wa, type = "length", species = 'others')
-n = read.csv(file.path(lsubdir, "forSS", "length_SampleSize.csv"))
-n = n[,c('Year', 'All_Fish', 'Sexed_Fish', 'Unsexed_Fish')]
-write.csv(n, file = file.path(lsubdir, "wa_rec_samples.csv"), row.names = FALSE)
-
-lfs = nwfscSurvey::UnexpandedLFs.fn(dir = file.path(lsubdir), #puts into "forSS" folder in this location
-                       datL = wa, lgthBins = len_bin,
-                       sex = 3,  partition = 0, fleet = get_fleet("Rec_WA")$num, month = 7)
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("north_WA_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_3_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("north_WA_notExpanded_Length_comp_Sex_3_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-#Remove forSS file
-unlink(file.path(lsubdir,"forSS"), recursive=TRUE)
-
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                dat = lfs$comps, ylim=c(0, max(len_bin)+4), 
-                main = "WA Recreational - Sexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                dat = lfs$comps_u, ylim=c(0, max(len_bin)+4), 
-                main = "WA Recreational - Unsexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-nwfscSurvey::PlotSexRatio.fn(dir = file.path(lsubdir), dat = wa, data.type = "length", dopng = TRUE, main = paste( "WA North "))
-
-#Save as .rdas. Combined for sex3 (first element) and unsexed (second element)
-lenCompN_WA_Rec = lfs
-usethis::use_data(lenCompN_WA_Rec, overwrite = TRUE)
-
-#######
-#Washington age comps
-#######
-asubdir = file.path(dir, "data-raw", "ageComps", "Rec")
-dir.create(file.path(asubdir), showWarnings = FALSE, recursive = TRUE)
-
-wa_age = out_age[which(out_age$State == "WA"), ]
-wa_age$Trawl_id = 1:nrow(wa_age)
-
-nwfscSurvey::GetN.fn(dir = file.path(asubdir), dat = wa_age, type = "age", species = 'others')
-n = read.csv(file.path(asubdir, "forSS", "age_SampleSize.csv"))
-n = n[,c('Year', 'All_Fish', 'Sexed_Fish', 'Unsexed_Fish')]
-write.csv(n, file = file.path(asubdir, "wa_rec_age_samples.csv"), row.names = FALSE)
-
-afs = nwfscSurvey::UnexpandedAFs.fn(dir = file.path(asubdir), #puts into "forSS" folder in this location
-                       datA = wa_age, ageBins = age_bin,
-                       sex = 3,  partition = 0, fleet = get_fleet("Rec_WA")$num, month = 7, ageErr = 1) #Fleet is 1 for WA
-file.rename(from = file.path(asubdir, "forSS", paste0("Survey_notExpanded_Age_comp_Sex_0_bin=", min(age_bin), "-", max(age_bin), ".csv")), 
-            to = file.path(asubdir, paste0("north_WA_notExpanded_Age_comp_Sex_0_bin=", min(age_bin), "-", max(age_bin), ".csv"))) 
-file.rename(from = file.path(asubdir, "forSS", paste0("Survey_notExpanded_Age_comp_Sex_3_bin=", min(age_bin), "-", max(age_bin), ".csv")), 
-            to = file.path(asubdir, paste0("north_WA_notExpanded_Age_comp_Sex_3_bin=", min(age_bin), "-", max(age_bin), ".csv"))) 
-#Remove forSS file
-unlink(file.path(asubdir,"forSS"), recursive=TRUE)
-
-nwfscSurvey::PlotFreqData.fn(dir = file.path(asubdir), 
-                dat = afs$comps, ylim=c(0, max(age_bin)+1), 
-                main = "WA Recreational - Sexed", yaxs="i", ylab="Age", dopng = TRUE)
-nwfscSurvey::PlotFreqData.fn(dir = file.path(asubdir), 
-                dat = afs$comps_u, ylim=c(0, max(age_bin)+1), 
-                main = "WA Recreational - Unsexed", yaxs="i", ylab="Age", dopng = TRUE)
-nwfscSurvey::PlotSexRatio.fn(dir = file.path(asubdir), dat = wa_age, data.type = "age", dopng = TRUE, main = paste( "WA North "))
-
-#Save as .rdas. Combined for sex3 (first element) and unsexed (second element)
-ageCompN_WA_Rec = afs
-usethis::use_data(ageCompN_WA_Rec, overwrite = TRUE)
-
-
-#######
-#Washington CAAL comps
-#######
-dir.create(file.path(getwd(),"data-raw","ageCAAL","Rec"), showWarnings = FALSE, recursive = TRUE)
-#Exclude NA lengths
-wa_CAAL = wa_age[!is.na(wa_age$Length),]
-wa_CAAL$Len_Bin_FL = 2*floor(wa_CAAL$Length/2)
-wa_CAAL$Ages = wa_CAAL$Age
-ageCAAL_N_WA_Rec = create_caal_nonsurvey(Data = wa_CAAL, agebin = range(info_bins[["age"]]), lenbin = range(info_bins[["length"]]), wd = "data-raw/ageCAAL/Rec" ,
-                                            append = "north_WA_Rec", seas = 7, fleet = get_fleet("Rec_WA")$num, partition = 0, ageEr = 1)
-#Save as .rdas.
-usethis::use_data(ageCAAL_N_WA_Rec, overwrite = TRUE)
-
-
-############################################################################################
-#	Oregon fleet recreational length and age comps
-############################################################################################
-or = out[which(out$State == "OR"), ]
-or$Length_cm = or$Length
-
-# create a table of the samples available by year
-or$Trawl_id = 1:nrow(or)
-nwfscSurvey::GetN.fn(dir = file.path(lsubdir), dat = or, type = "length", species = 'others')
-n = read.csv(file.path(lsubdir, "forSS", "length_SampleSize.csv"))
-n = n[,c('Year', 'All_Fish', 'Sexed_Fish', 'Unsexed_Fish')]
-write.csv(n, file = file.path(lsubdir, "or_rec_samples.csv"), row.names = FALSE)
-
-lfs = nwfscSurvey::UnexpandedLFs.fn(dir = file.path(lsubdir), #puts into "forSS" folder in this location
-                       datL = or, lgthBins = len_bin,
-                       sex = 3,  partition = 0, fleet = get_fleet("Rec_OR")$num, month = 7)
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("north_OR_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_3_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("north_OR_notExpanded_Length_comp_Sex_3_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-#Remove forSS file
-unlink(file.path(lsubdir,"forSS"), recursive=TRUE)
-
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                dat = lfs$comps, ylim=c(0, max(len_bin)+4), 
-                main = "OR Recreational - Sexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                dat = lfs$comps_u, ylim=c(0, max(len_bin)+4), 
-                main = "OR Recreational - Unsexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-nwfscSurvey::PlotSexRatio.fn(dir = file.path(lsubdir), dat = or, data.type = "length", dopng = TRUE, main = paste( "OR North "))
-
-#Save as .rdas. Combined for sex3 (first element) and unsexed (second element)
-lenCompN_OR_Rec = lfs
-usethis::use_data(lenCompN_OR_Rec, overwrite = TRUE)
-
-#######
-#Oregon age comps
-#######
-or_age = out_age[which(out_age$State == "OR"), ]
-or_age$Trawl_id = 1:nrow(or_age)
-
-nwfscSurvey::GetN.fn(dir = file.path(asubdir), dat = or_age, type = "age", species = 'others')
-n = read.csv(file.path(asubdir, "forSS", "age_SampleSize.csv"))
-n = n[,c('Year', 'All_Fish', 'Sexed_Fish', 'Unsexed_Fish')]
-write.csv(n, file = file.path(asubdir, "or_rec_age_samples.csv"), row.names = FALSE)
-
-afs = nwfscSurvey::UnexpandedAFs.fn(dir = file.path(asubdir), #puts into "forSS" folder in this location
-                       datA = or_age, ageBins = age_bin,
-                       sex = 3,  partition = 0, fleet = get_fleet("Rec_OR")$num, month = 7, ageErr = 1) #Fleet is 1 for WA
-file.rename(from = file.path(asubdir, "forSS", paste0("Survey_notExpanded_Age_comp_Sex_0_bin=", min(age_bin), "-", max(age_bin), ".csv")), 
-            to = file.path(asubdir, paste0("north_OR_notExpanded_Age_comp_Sex_0_bin=", min(age_bin), "-", max(age_bin), ".csv"))) 
-file.rename(from = file.path(asubdir, "forSS", paste0("Survey_notExpanded_Age_comp_Sex_3_bin=", min(age_bin), "-", max(age_bin), ".csv")), 
-            to = file.path(asubdir, paste0("north_OR_notExpanded_Age_comp_Sex_3_bin=", min(age_bin), "-", max(age_bin), ".csv"))) 
-#Remove forSS file
-unlink(file.path(asubdir,"forSS"), recursive=TRUE)
-
-nwfscSurvey::PlotFreqData.fn(dir = file.path(asubdir), 
-                dat = afs$comps, ylim=c(0, max(age_bin)+1), 
-                main = "OR Recreational - Sexed", yaxs="i", ylab="Age", dopng = TRUE)
-nwfscSurvey::PlotFreqData.fn(dir = file.path(asubdir), 
-                dat = afs$comps_u, ylim=c(0, max(age_bin)+1), 
-                main = "OR Recreational - Unsexed", yaxs="i", ylab="Age", dopng = TRUE)
-nwfscSurvey::PlotSexRatio.fn(dir = file.path(asubdir), dat = or_age, data.type = "age", dopng = TRUE, main = paste( "OR North "))
-
-#Save as .rdas. Combined for sex3 (first element) and unsexed (second element)
-ageCompN_OR_Rec = afs
-usethis::use_data(ageCompN_OR_Rec, overwrite = TRUE)
-
-
-#######
-#Oregon CAAL comps
-#######
-#Exclude NA lengths
-or_CAAL = or_age[!is.na(or_age$Length),]
-or_CAAL$Len_Bin_FL = 2*floor(or_CAAL$Length/2)
-or_CAAL$Ages = or_CAAL$Age
-ageCAAL_N_OR_Rec = create_caal_nonsurvey(Data = or_CAAL, agebin = range(info_bins[["age"]]), lenbin = range(info_bins[["length"]]), wd = "data-raw/ageCAAL/Rec" ,
-                                         append = "north_OR_Rec", seas = 7, fleet = get_fleet("Rec_OR")$num, partition = 0, ageEr = 1)
-#Save as .rdas.
-usethis::use_data(ageCAAL_N_OR_Rec, overwrite = TRUE)
-
-############################################################################################
-#	California north fleet recreational length comps (there are no ages)
-############################################################################################
-ca = out[which(out$State == "CA" & out$State_Areas == "north"), ]
-ca$Length_cm = ca$Length
-
-# create a table of the samples available by year
-ca$Trawl_id = 1:nrow(ca)
-nwfscSurvey::GetN.fn(dir = file.path(lsubdir), dat = ca, type = "length", species = 'others')
-n = read.csv(file.path(lsubdir, "forSS", "length_SampleSize.csv"))
-n = n[,c('Year', 'All_Fish', 'Sexed_Fish', 'Unsexed_Fish')]
-write.csv(n, file = file.path(lsubdir, "ca_north_rec_samples.csv"), row.names = FALSE)
-
-lfs = nwfscSurvey::UnexpandedLFs.fn(dir = file.path(lsubdir), #puts into "forSS" folder in this location
-                       datL = ca, lgthBins = len_bin,
-                       sex = 3,  partition = 0, fleet = get_fleet("Rec_CA")$num, month = 7)
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("north_CA_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_3_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("north_CA_notExpanded_Length_comp_Sex_3_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-#Remove forSS file
-unlink(file.path(lsubdir,"forSS"), recursive=TRUE)
-
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                dat = lfs$comps, ylim=c(0, max(len_bin)+4), 
-                main = "CA North Recreational - Sexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                dat = lfs$comps_u, ylim=c(0, max(len_bin)+4), 
-                main = "CA North Recreational - Unsexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-nwfscSurvey::PlotSexRatio.fn(dir = file.path(lsubdir), dat = ca, data.type = "length", dopng = TRUE, main = paste( "CA North "))
-
-#Save as .rdas. Combined for sex3 (first element) and unsexed (second element)
-lenCompN_CA_Rec = lfs
-usethis::use_data(lenCompN_CA_Rec, overwrite = TRUE)
-
-############################################################################################
-#	California south fleet recreational length comps (there are no ages)
-############################################################################################
-ca = out[which(out$State == "CA" & out$State_Areas == "south"), ]
-ca$Length_cm = ca$Length
-
-# create a table of the samples available by year
-ca$Trawl_id = 1:nrow(ca)
-nwfscSurvey::GetN.fn(dir = file.path(lsubdir), dat = ca, type = "length", species = 'others')
-n = read.csv(file.path(lsubdir, "forSS", "length_SampleSize.csv"))
-n = n[,c('Year', 'All_Fish', 'Sexed_Fish', 'Unsexed_Fish')]
-write.csv(n, file = file.path(lsubdir, "ca_south_rec_samples.csv"), row.names = FALSE)
-
-lfs = nwfscSurvey::UnexpandedLFs.fn(dir = file.path(lsubdir), #puts into "forSS" folder in this location
-                       datL = ca, lgthBins = len_bin,
-                       sex = 3,  partition = 0, fleet = get_fleet("Rec_CA")$num, month = 7)
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("south_CA_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_3_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("south_CA_notExpanded_Length_comp_Sex_3_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-#Remove forSS file
-unlink(file.path(lsubdir,"forSS"), recursive=TRUE)
-
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                dat = lfs$comps, ylim=c(0, max(len_bin)+4), 
-                main = "CA South Recreational - Sexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                dat = lfs$comps_u, ylim=c(0, max(len_bin)+4), 
-                main = "CA South Recreational - Unsexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-nwfscSurvey::PlotSexRatio.fn(dir = file.path(lsubdir), dat = ca, data.type = "length", dopng = TRUE, main = paste( "CA South "))
-
-#Save as .rdas. Combined for sex3 (first element) and unsexed (second element)
-lenCompS_CA_Rec = lfs
-usethis::use_data(lenCompS_CA_Rec, overwrite = TRUE)
-
-
-############################################################################################
-#	DebWV recreational length comps (Southern California)
-############################################################################################
-out_deb$Length_cm = out_deb$Length
-
-# create a table of the samples available by year
-out_deb$Trawl_id = 1:nrow(out_deb)
-nwfscSurvey::GetN.fn(dir = file.path(lsubdir), dat = out_deb, type = "length", species = 'others')
-n = read.csv(file.path(lsubdir, "forSS", "length_SampleSize.csv"))
-n = n[,c('Year', 'All_Fish', 'Sexed_Fish', 'Unsexed_Fish')]
-write.csv(n, file = file.path(lsubdir, "debHist_samples.csv"), row.names = FALSE)
-
-lfs = nwfscSurvey::UnexpandedLFs.fn(dir = file.path(lsubdir), #puts into "forSS" folder in this location
-                                    datL = out_deb, lgthBins = len_bin,
-                                    sex = 0,  partition = 0, fleet = get_fleet("CPFV_DebWV")$num, month = 7)
-file.rename(from = file.path(lsubdir, "forSS", paste0("Survey_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv")), 
-            to = file.path(lsubdir, paste0("debHist_notExpanded_Length_comp_Sex_0_bin=", min(len_bin), "-", max(len_bin), ".csv"))) 
-#Remove forSS file
-unlink(file.path(lsubdir,"forSS"), recursive=TRUE)
-
-nwfscSurvey::PlotFreqData.fn(dir = file.path(lsubdir), 
-                             dat = lfs$comps, ylim=c(0, max(len_bin)+4), 
-                             main = "debHist - Unsexed", yaxs="i", ylab="Length (cm)", dopng = TRUE)
-
-#Save as .rdas. Combined for sex3 (first element) and unsexed (second element)
-lenCompS_debHist = lfs
-usethis::use_data(lenCompS_debHist, overwrite = TRUE)
-
-
-ignore <- file.copy(
-  dir(dir("data-raw", pattern = "lenComps", full.names = TRUE),
-      pattern = c("Rec.+\\.png"), recursive = TRUE, full.names = TRUE
-  ),
-  "figures"
-)
-
