@@ -101,7 +101,7 @@ hkl_total_by_year <- hkl$catch_data |>
   )
 
 # load PacFIN raw data
-load("data-raw/Commercial/pacfin/PacFIN.LCOD.CompFT.01.Sep.2026.RData")
+load("data-raw/Commercial/pacfin/PacFin landings/PacFIN.LCOD.CompFT.01.Sep.2026.RData")
 catch.pacfin |> dplyr::count(REMOVAL_TYPE_NAME)
 #                REMOVAL_TYPE_NAME      n
 # 1           COMMERCIAL (NON-EFP) 642818
@@ -114,6 +114,7 @@ catch.pacfin |> dplyr::count(REMOVAL_TYPE_NAME)
 # 8                           <NA>    177
 
 # look at gear types in PacFIN
+library(pacfintools) # this is needed to avoid an error about a missing gear table
 catch.pacfin <- catch.pacfin |>
   dplyr::filter(REMOVAL_TYPE_NAME == "RESEARCH") |>
   pacfintools::getGearGroup()
