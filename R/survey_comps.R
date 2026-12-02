@@ -172,15 +172,9 @@ survey_comps <- function(
 
       # rename the sample counts file for raw comps - prevents overwrite by later calls to get_expanded_comps, etc.
       # time-consuming code-wise, but this is the way it has to be because of the split in the early vs late comps.
-      n_filename <- file.path(
-        len_dir,
-        "length_cm_samples_lingcod_groundfish_triennial_shelf_survey.csv"
-      )
-      n_filename_new <- file.path(
-        len_dir,
-        "length_cm_samples_lingcod_groundfish_triennial_shelf_survey_raw.csv"
-      )
-      file.rename(from = raw_comps_n_filename, to = raw_comps_n_filename_new)
+      n_file <- list.files(len_dir, pattern = "^length_cm_samples.*\\.csv$", full.names = TRUE)
+      n_file <- n_file[!grepl("_raw\\.csv$", n_file)]
+      file.rename(n_file, sub("\\.csv$", "_raw.csv", n_file))
 
       if (
         !is.null(out$length[[lbl]]$raw$sexed) &&
@@ -219,22 +213,17 @@ survey_comps <- function(
               month = month,
               fleet = fleet_num,
               strata = strata_triennial_early,
-              dir = NULL,
+              dir = len_dir,
               verbose = FALSE
             )
-
-            # rename the sample counts file for raw comps - prevents overwrite by later calls to get_expanded_comps, etc.
-            n_filename <- file.path(
-              len_dir,
-              "length_cm_samples_lingcod_groundfish_triennial_shelf_survey.csv"
-            )
-            n_filename_new <- file.path(
-              len_dir,
-              "length_cm_samples_lingcod_groundfish_triennial_shelf_survey_expanded_early.csv"
-            )
-            file.rename(from = n_filename, to = n_filename_new)
           } else {
             NULL
+          }
+          # rename the sample counts file for expanded comps - prevents overwrite by later calls to get_expanded_comps, etc.
+          if(!is.null(expanded_early)){
+          n_file <- list.files(len_dir, pattern = "^length_cm_samples.*\\.csv$", full.names = TRUE)
+          n_file <- n_file[!grepl("_expanded_early\\.csv$", n_file)]
+          file.rename(n_file, sub("\\.csv$", "_expanded_early.csv", n_file))
           }
 
           # Expand late comps using late strata
@@ -252,18 +241,14 @@ survey_comps <- function(
               dir = len_dir,
               verbose = FALSE
             )
-
-            # rename the sample counts file for raw comps - prevents overwrite by later calls to get_expanded_comps, etc.
-            n_filename <- file.path(
-              len_dir,
-              "length_cm_samples_lingcod_groundfish_triennial_shelf_survey.csv"
-            )
-            n_filename_new <- file.path(
-              len_dir,
-              "length_cm_samples_lingcod_groundfish_triennial_shelf_survey_expanded_late.csv"
-            )
-            file.rename(from = n_filename, to = n_filename_new)
           } else {NULL}
+
+          if(!is.null(expanded_late)){
+            # rename the sample counts file for expanded comps - prevents overwrite by later calls to get_expanded_comps, etc.
+            n_file <- list.files(len_dir, pattern = "^length_cm_samples.*\\.csv$", full.names = TRUE)
+            n_file <- n_file[!grepl("_expanded_late\\.csv$", n_file)]
+            file.rename(n_file, sub("\\.csv$", "_expanded_late.csv", n_file))
+          }
 
           # Bind together the early and late expansions
           out$length[[lbl]]$expanded <- list(
@@ -327,6 +312,12 @@ survey_comps <- function(
           dir = age_dir,
           verbose = FALSE
         )
+
+        # Rename the raw comps file
+        n_file <- list.files(age_dir, pattern = "^age_years_samples.*\\.csv$", full.names = TRUE)
+        n_file <- n_file[!grepl("_raw\\.csv$", n_file)]
+        file.rename(n_file, sub("\\.csv$", "_raw.csv", n_file))
+
         if (
           !is.null(out$age[[lbl]]$raw$sexed) &&
             nrow(out$age[[lbl]]$raw$sexed) > 0
@@ -371,6 +362,12 @@ survey_comps <- function(
               NULL
             }
 
+            if(!is.null(exp_early)){
+              n_file <- list.files(age_dir, pattern = "^age_years_samples.*\\.csv$", full.names = TRUE)
+              n_file <- n_file[!grepl("_expanded_early\\.csv$", n_file)]
+              file.rename(n_file, sub("\\.csv$", "_expanded_early.csv", n_file))
+            }
+
             exp_late <- if (nrow(b_late) > 0) {
               nwfscSurvey::get_expanded_comps(
                 bio_data = b_late,
@@ -389,7 +386,13 @@ survey_comps <- function(
             } else {
               NULL
             }
-
+    if(!is.null(exp_late)){
+              n_file <- list.files(age_dir, pattern = "^age_years_samples.*\\.csv$", full.names = TRUE)
+              n_file <- n_file[!grepl("_expanded_late\\.csv$", n_file)]
+              file.rename(n_file, sub("\\.csv$", "_expanded_late.csv", n_file))
+            }
+                       
+            
             out$age[[lbl]]$expanded <- list(
               sexed = rbind(exp_early$sexed, exp_late$sexed),
               unsexed = rbind(exp_early$unsexed, exp_late$unsexed)
@@ -451,7 +454,7 @@ survey_comps <- function(
     }
 
     results[[ds]][[ar]] <- out
-  }
+  } # /end loop through setup
 
   cat("\nAll comps generated.\n")
   results
