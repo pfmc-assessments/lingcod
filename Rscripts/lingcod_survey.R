@@ -158,7 +158,7 @@ bio.HKL$bio_data$Depth_m <- bio.HKL$bio_data$drop_depth_meters
   lats_north = c(34.5, 34.5, 40.166667, 40.166667, 46, 46, 49, 49)
 ))
 
-# Split triennial survey into an "early" and a "late" period. The survey did
+# Split triennial survey into an "early" and a "late" period. 
 (strata_triennial_early <- nwfscSurvey::create_strata(
   names = c(
     "shallow_pc",
