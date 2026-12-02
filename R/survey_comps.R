@@ -55,7 +55,7 @@ survey_comps <- function(
     ds <- row_cfg$dataset
     ar <- row_cfg$area
 
-    # within loop adjust the input_n_method; 
+    # within loop adjust the input_n_method;
     # should be "total_samples" if it's hook and line and "stewart_hamel" if anything else
     curr_input_n_method <- ifelse(ds == "HKL", "total_samples", input_n_method)
 
@@ -70,7 +70,6 @@ survey_comps <- function(
       bio_a <- bio.WCGBTS
       catch_df <- catch.WCGBTS
       input_n_method <- curr_input_n_method
-
     } else if (ds == "Triennial") {
       fleet_num <- get_fleet("Tri")$num
       bio_l <- bio.Triennial$length_data[
@@ -91,7 +90,6 @@ survey_comps <- function(
         grepl("lingcod", catch.Triennial$Common_name, ignore.case = TRUE),
       ]
       input_n_method <- curr_input_n_method
-
     } else if (ds == "HKL") {
       fleet_num <- get_fleet("Hook")$num
       hkl_bio <- bio.HKL$bio_data
@@ -172,6 +170,18 @@ survey_comps <- function(
         verbose = FALSE
       )
 
+      # rename the sample counts file for raw comps - prevents overwrite by later calls to get_expanded_comps, etc.
+      # time-consuming code-wise, but this is the way it has to be because of the split in the early vs late comps.
+      n_filename <- file.path(
+        len_dir,
+        "length_cm_samples_lingcod_groundfish_triennial_shelf_survey.csv"
+      )
+      n_filename_new <- file.path(
+        len_dir,
+        "length_cm_samples_lingcod_groundfish_triennial_shelf_survey_raw.csv"
+      )
+      file.rename(from = raw_comps_n_filename, to = raw_comps_n_filename_new)
+
       if (
         !is.null(out$length[[lbl]]$raw$sexed) &&
           nrow(out$length[[lbl]]$raw$sexed) > 0
@@ -209,9 +219,20 @@ survey_comps <- function(
               month = month,
               fleet = fleet_num,
               strata = strata_triennial_early,
-              dir = len_dir,
+              dir = NULL,
               verbose = FALSE
             )
+
+            # rename the sample counts file for raw comps - prevents overwrite by later calls to get_expanded_comps, etc.
+            n_filename <- file.path(
+              len_dir,
+              "length_cm_samples_lingcod_groundfish_triennial_shelf_survey.csv"
+            )
+            n_filename_new <- file.path(
+              len_dir,
+              "length_cm_samples_lingcod_groundfish_triennial_shelf_survey_expanded_early.csv"
+            )
+            file.rename(from = n_filename, to = n_filename_new)
           } else {
             NULL
           }
@@ -231,9 +252,18 @@ survey_comps <- function(
               dir = len_dir,
               verbose = FALSE
             )
-          } else {
-            NULL
-          }
+
+            # rename the sample counts file for raw comps - prevents overwrite by later calls to get_expanded_comps, etc.
+            n_filename <- file.path(
+              len_dir,
+              "length_cm_samples_lingcod_groundfish_triennial_shelf_survey.csv"
+            )
+            n_filename_new <- file.path(
+              len_dir,
+              "length_cm_samples_lingcod_groundfish_triennial_shelf_survey_expanded_late.csv"
+            )
+            file.rename(from = n_filename, to = n_filename_new)
+          } else {NULL}
 
           # Bind together the early and late expansions
           out$length[[lbl]]$expanded <- list(
