@@ -121,3 +121,6 @@ presentations/*.html
 Forecast-report.sso
 warning.sso
 wtatage.ss_new
+
+# posit settings
+.posit/assistant/settings.json

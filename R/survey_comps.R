@@ -1,6 +1,6 @@
 #' Generate survey length and age comps for lingcod
 #'
-#' @details This function is a wrapper for get_raw_comps() and other similar functions from `nwfscSurvey`. It produces raw and expanded length and age comps plus CAAL for north and south lingcod stocks.  
+#' @details This function is a wrapper for get_raw_comps() and other similar functions from `nwfscSurvey`. It produces raw and expanded length and age comps plus CAAL for north and south lingcod stocks.
 #' @param setup A dataframe of which sexes, areas, and datasets you want comps for.
 #' @param strata_wcgbts Dataframe of stratum boundaries for WCGBTS
 #' @param strata_triennial_early Dataframe of stratum boundaries for Triennial early period (1980-1986)
@@ -55,6 +55,10 @@ survey_comps <- function(
     ds <- row_cfg$dataset
     ar <- row_cfg$area
 
+    # within loop adjust the input_n_method;
+    # should be "total_samples" if it's hook and line and "stewart_hamel" if anything else
+    curr_input_n_method <- ifelse(ds == "HKL", "total_samples", input_n_method)
+
     cat("\n----------------------------------------\n")
     cat("Processing:", ds, "| Area:", ar, "\n")
     cat("----------------------------------------\n")
@@ -65,6 +69,7 @@ survey_comps <- function(
       bio_l <- bio.WCGBTS
       bio_a <- bio.WCGBTS
       catch_df <- catch.WCGBTS
+      input_n_method <- curr_input_n_method
     } else if (ds == "Triennial") {
       fleet_num <- get_fleet("Tri")$num
       bio_l <- bio.Triennial$length_data[
@@ -84,6 +89,7 @@ survey_comps <- function(
       catch_df <- catch.Triennial[
         grepl("lingcod", catch.Triennial$Common_name, ignore.case = TRUE),
       ]
+      input_n_method <- curr_input_n_method
     } else if (ds == "HKL") {
       fleet_num <- get_fleet("Hook")$num
       hkl_bio <- bio.HKL$bio_data
@@ -93,7 +99,7 @@ survey_comps <- function(
       bio_l <- hkl_bio
       bio_a <- hkl_bio
       catch_df <- NULL
-      input_n_method <- "total_samples" # special for hook and line survey
+      input_n_method <- curr_input_n_method
     }
 
     # Subset data to north or south
@@ -150,17 +156,18 @@ survey_comps <- function(
     out$length <- list()
     for (two_sex in sex_settings) {
       lbl <- if (two_sex) "two_sex" else "combined_sexes"
+      curr_len_dir <- file.path(len_dir, lbl)
 
       # Raw length comps
       out$length[[lbl]]$raw <- nwfscSurvey::get_raw_comps(
         data = bio_l_sub,
         comp_bins = len_bins,
         comp_column_name = "Length_cm",
-        input_n_method = input_n_method,
+        input_n_method = curr_input_n_method,
         two_sex_comps = two_sex,
         month = month,
         fleet = fleet_num,
-        dir = len_dir,
+        dir = curr_len_dir,
         verbose = FALSE
       )
 
@@ -170,7 +177,7 @@ survey_comps <- function(
       ) {
         nwfscSurvey::plot_comps(
           data = out$length[[lbl]]$raw$sexed,
-          dir = len_dir
+          dir = curr_len_dir
         )
       }
       if (
@@ -179,7 +186,7 @@ survey_comps <- function(
       ) {
         nwfscSurvey::plot_comps(
           data = out$length[[lbl]]$raw$unsexed,
-          dir = len_dir
+          dir = curr_len_dir
         )
       }
 
@@ -196,16 +203,26 @@ survey_comps <- function(
               catch_data = catch_sub[catch_sub$Year <= 1986, ],
               comp_bins = len_bins,
               comp_column_name = "Length_cm",
-              input_n_method = input_n_method,
+              input_n_method = curr_input_n_method,
               two_sex_comps = two_sex,
               month = month,
               fleet = fleet_num,
               strata = strata_triennial_early,
-              dir = NULL,
+              dir = curr_len_dir,
               verbose = FALSE
             )
           } else {
             NULL
+          }
+          # rename the sample counts file for expanded comps - prevents overwrite by later calls to get_expanded_comps, etc.
+          if (!is.null(expanded_early)) {
+            n_file <- list.files(
+              curr_len_dir,
+              pattern = "^length_cm_samples.*\\.csv$",
+              full.names = TRUE
+            )
+            n_file <- n_file[!grepl("_expanded_early\\.csv$", n_file)]
+            file.rename(n_file, sub("\\.csv$", "_expanded_early.csv", n_file))
           }
 
           # Expand late comps using late strata
@@ -215,16 +232,27 @@ survey_comps <- function(
               catch_data = catch_sub[catch_sub$Year >= 1989, ],
               comp_bins = len_bins,
               comp_column_name = "Length_cm",
-              input_n_method = input_n_method,
+              input_n_method = curr_input_n_method,
               two_sex_comps = two_sex,
               month = month,
               fleet = fleet_num,
               strata = strata_triennial_late,
-              dir = NULL,
+              dir = curr_len_dir,
               verbose = FALSE
             )
           } else {
             NULL
+          }
+
+          if (!is.null(expanded_late)) {
+            # rename the sample counts file for expanded comps - prevents overwrite by later calls to get_expanded_comps, etc.
+            n_file <- list.files(
+              curr_len_dir,
+              pattern = "^length_cm_samples.*\\.csv$",
+              full.names = TRUE
+            )
+            n_file <- n_file[!grepl("_expanded_late\\.csv$", n_file)]
+            file.rename(n_file, sub("\\.csv$", "_expanded_late.csv", n_file))
           }
 
           # Bind together the early and late expansions
@@ -238,12 +266,12 @@ survey_comps <- function(
             catch_data = catch_sub,
             comp_bins = len_bins,
             comp_column_name = "Length_cm",
-            input_n_method = input_n_method,
+            input_n_method = curr_input_n_method,
             two_sex_comps = two_sex,
             month = month,
             fleet = fleet_num,
             strata = strata_wcgbts,
-            dir = len_dir,
+            dir = curr_len_dir,
             verbose = FALSE
           )
         }
@@ -254,7 +282,7 @@ survey_comps <- function(
         ) {
           nwfscSurvey::plot_comps(
             data = out$length[[lbl]]$expanded$sexed,
-            dir = len_dir
+            dir = curr_len_dir
           )
         }
         if (
@@ -263,11 +291,11 @@ survey_comps <- function(
         ) {
           nwfscSurvey::plot_comps(
             data = out$length[[lbl]]$expanded$unsexed,
-            dir = len_dir
+            dir = curr_len_dir
           )
         }
       }
-    }
+    } #/ end loop thru sex settings
 
     # Age Compositions
     out$age <- list()
@@ -275,27 +303,29 @@ survey_comps <- function(
     if (nrow(bio_a_valid) > 0) {
       for (two_sex in sex_settings) {
         lbl <- if (two_sex) "two_sex" else "combined_sexes"
+        curr_age_dir <- file.path(age_dir, lbl)
 
         # Raw age comps
         out$age[[lbl]]$raw <- nwfscSurvey::get_raw_comps(
           data = bio_a_valid,
           comp_bins = age_bins,
           comp_column_name = "Age_years",
-          input_n_method = input_n_method,
+          input_n_method = curr_input_n_method,
           two_sex_comps = two_sex,
           month = month,
           fleet = fleet_num,
           ageerr = ageerr,
-          dir = age_dir,
+          dir = curr_age_dir,
           verbose = FALSE
         )
+
         if (
           !is.null(out$age[[lbl]]$raw$sexed) &&
             nrow(out$age[[lbl]]$raw$sexed) > 0
         ) {
           nwfscSurvey::plot_comps(
             data = out$age[[lbl]]$raw$sexed,
-            dir = age_dir
+            dir = curr_age_dir
           )
         }
         if (
@@ -304,7 +334,7 @@ survey_comps <- function(
         ) {
           nwfscSurvey::plot_comps(
             data = out$age[[lbl]]$raw$unsexed,
-            dir = age_dir
+            dir = curr_age_dir
           )
         }
 
@@ -320,17 +350,28 @@ survey_comps <- function(
                 catch_data = catch_sub[catch_sub$Year <= 1986, ],
                 comp_bins = age_bins,
                 comp_column_name = "Age_years",
-                input_n_method = input_n_method,
+                input_n_method = curr_input_n_method,
                 two_sex_comps = two_sex,
                 month = month,
                 fleet = fleet_num,
                 strata = strata_triennial_early,
                 ageerr = ageerr,
-                dir = NULL,
+                dir = curr_age_dir,
                 verbose = FALSE
               )
             } else {
               NULL
+            }
+
+            # rename files to early and late if needed
+            if (!is.null(exp_early)) {
+              n_file <- list.files(
+                curr_age_dir,
+                pattern = "^age_years_samples.*\\.csv$",
+                full.names = TRUE
+              )
+              n_file <- n_file[!grepl("_expanded_early\\.csv$", n_file)]
+              file.rename(n_file, sub("\\.csv$", "_expanded_early.csv", n_file))
             }
 
             exp_late <- if (nrow(b_late) > 0) {
@@ -339,17 +380,28 @@ survey_comps <- function(
                 catch_data = catch_sub[catch_sub$Year >= 1989, ],
                 comp_bins = age_bins,
                 comp_column_name = "Age_years",
-                input_n_method = input_n_method,
+                input_n_method = curr_input_n_method,
                 two_sex_comps = two_sex,
                 month = month,
                 fleet = fleet_num,
                 strata = strata_triennial_late,
                 ageerr = ageerr,
-                dir = NULL,
+                dir = curr_age_dir,
                 verbose = FALSE
               )
             } else {
               NULL
+            }
+
+            # rename files to early and late if needed
+            if (!is.null(exp_late)) {
+              n_file <- list.files(
+                curr_age_dir,
+                pattern = "^age_years_samples.*\\.csv$",
+                full.names = TRUE
+              )
+              n_file <- n_file[!grepl("_expanded_late\\.csv$", n_file)]
+              file.rename(n_file, sub("\\.csv$", "_expanded_late.csv", n_file))
             }
 
             out$age[[lbl]]$expanded <- list(
@@ -362,13 +414,13 @@ survey_comps <- function(
               catch_data = catch_sub,
               comp_bins = age_bins,
               comp_column_name = "Age_years",
-              input_n_method = input_n_method,
+              input_n_method = curr_input_n_method,
               two_sex_comps = two_sex,
               month = month,
               fleet = fleet_num,
               strata = strata_wcgbts,
               ageerr = ageerr,
-              dir = age_dir,
+              dir = curr_age_dir,
               verbose = FALSE
             )
           }
@@ -379,7 +431,7 @@ survey_comps <- function(
           ) {
             nwfscSurvey::plot_comps(
               data = out$age[[lbl]]$expanded$sexed,
-              dir = age_dir
+              dir = curr_age_dir
             )
           }
           if (
@@ -388,7 +440,7 @@ survey_comps <- function(
           ) {
             nwfscSurvey::plot_comps(
               data = out$age[[lbl]]$expanded$unsexed,
-              dir = age_dir
+              dir = curr_age_dir
             )
           }
         }
@@ -407,13 +459,13 @@ survey_comps <- function(
         fleet = fleet_num,
         partition = 0,
         ageerr = ageerr,
-        dir = age_dir,
+        dir = curr_age_dir,
         verbose = FALSE
       )
     }
 
     results[[ds]][[ar]] <- out
-  }
+  } # /end loop through setup
 
   cat("\nAll comps generated.\n")
   results
