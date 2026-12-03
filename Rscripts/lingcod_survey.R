@@ -272,7 +272,7 @@ grDevices::dev.off()
 comps_setup <- data.frame(
   area = c("north", "north", "south", "south", "south"),
   dataset = c("WCGBTS", "Triennial", "WCGBTS", "Triennial", "HKL"),
-  do_combined_sexes = c(TRUE, TRUE, TRUE, TRUE, TRUE),
+  do_combined_sexes = c(FALSE, FALSE, FALSE, FALSE, FALSE),
   do_two_sex = c(TRUE, TRUE, TRUE, TRUE, TRUE),
   expand_length = c(TRUE, TRUE, TRUE, TRUE, FALSE),
   expand_age = c(TRUE, TRUE, TRUE, TRUE, FALSE),
