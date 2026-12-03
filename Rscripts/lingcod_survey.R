@@ -40,6 +40,10 @@ nscutoff <- 3813.86734
 scalemt <- 2 * 2 / 1000 # 2 x 2 km grid and converted from kg to tonnes
 #data(SA3, package = "nwfscDeltaGLM") # this pkg is archived as of 2023
 
+# Globally set whether you want composition data formatted for a stock synthesis 2-sex model
+# Acts the same way as in nwfscSurvey; if FALSE, comps will be formatted for a single-sex model.
+two_sex_comps_choice <- TRUE
+
 ###############################################################################
 # Survey data
 ###############################################################################
@@ -272,8 +276,6 @@ grDevices::dev.off()
 comps_setup <- data.frame(
   area = c("north", "north", "south", "south", "south"),
   dataset = c("WCGBTS", "Triennial", "WCGBTS", "Triennial", "HKL"),
-  do_combined_sexes = c(FALSE, FALSE, FALSE, FALSE, FALSE),
-  do_two_sex = c(TRUE, TRUE, TRUE, TRUE, TRUE),
   expand_length = c(TRUE, TRUE, TRUE, TRUE, FALSE),
   expand_age = c(TRUE, TRUE, TRUE, TRUE, FALSE),
   expand_caal = c(FALSE, FALSE, FALSE, FALSE, FALSE)
@@ -304,17 +306,17 @@ ageCAAL_N_Triennial <- all_comps_combined$Triennial$north$caal$raw
 ageCAAL_S_Triennial <- all_comps_combined$Triennial$south$caal$raw
 ageCAAL_S_HKL <- all_comps_combined$HKL$south$caal$raw
 
-ageCompN_WCGBTS <- all_comps_combined$WCGBTS$north$age$two_sex$expanded
-ageCompS_WCGBTS <- all_comps_combined$WCGBTS$south$age$two_sex$expanded
-ageCompN_Triennial <- all_comps_combined$Triennial$north$age$two_sex$expanded
-ageCompS_Triennial <- all_comps_combined$Triennial$south$age$two_sex$expanded
-ageCompS_HKL <- all_comps_combined$HKL$south$age$two_sex$raw
+ageCompN_WCGBTS <- all_comps_combined$WCGBTS$north$age$expanded
+ageCompS_WCGBTS <- all_comps_combined$WCGBTS$south$age$expanded
+ageCompN_Triennial <- all_comps_combined$Triennial$north$age$expanded
+ageCompS_Triennial <- all_comps_combined$Triennial$south$age$expanded
+ageCompS_HKL <- all_comps_combined$HKL$south$age$raw
 
-lenCompN_WCGBTS <- all_comps_combined$WCGBTS$north$length$two_sex$expanded
-lenCompS_WCGBTS <- all_comps_combined$WCGBTS$south$length$two_sex$expanded
-lenCompN_Triennial <- all_comps_combined$Triennial$north$length$two_sex$expanded
-lenCompS_Triennial <- all_comps_combined$Triennial$south$length$two_sex$expanded
-lenCompS_HKL <- all_comps_combined$HKL$south$length$two_sex$raw
+lenCompN_WCGBTS <- all_comps_combined$WCGBTS$north$length$expanded
+lenCompS_WCGBTS <- all_comps_combined$WCGBTS$south$length$expanded
+lenCompN_Triennial <- all_comps_combined$Triennial$north$length$expanded
+lenCompS_Triennial <- all_comps_combined$Triennial$south$length$expanded
+lenCompS_HKL <- all_comps_combined$HKL$south$length$raw
 
 # Save datasets to package with usethis:
 usethis::use_data(
