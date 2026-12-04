@@ -214,8 +214,12 @@ survey_comps <- function(
               pattern = "^length_cm_samples.*\\.csv$",
               full.names = TRUE
             )
-            n_file <- n_file[!grepl("_expanded_early\\.csv$", n_file)]
-            file.rename(n_file, sub("\\.csv$", "_expanded_early.csv", n_file))
+            n_file <- n_file[!grepl("_expanded_", n_file)]
+            if (length(n_file) > 0) {
+              target <- sub("\\.csv$", "_expanded_early.csv", n_file)
+              file.copy(n_file, target, overwrite = TRUE)
+              file.remove(n_file)
+            }
           }
 
           # Expand late comps using late strata
@@ -244,8 +248,12 @@ survey_comps <- function(
               pattern = "^length_cm_samples.*\\.csv$",
               full.names = TRUE
             )
-            n_file <- n_file[!grepl("_expanded_late\\.csv$", n_file)]
-            file.rename(n_file, sub("\\.csv$", "_expanded_late.csv", n_file))
+            n_file <- n_file[!grepl("_expanded_", n_file)]
+            if (length(n_file) > 0) {
+              target <- sub("\\.csv$", "_expanded_late.csv", n_file)
+              file.copy(n_file, target, overwrite = TRUE)
+              file.remove(n_file)
+            }
           }
 
           # Bind together the early and late expansions
@@ -360,8 +368,12 @@ survey_comps <- function(
                 pattern = "^age_years_samples.*\\.csv$",
                 full.names = TRUE
               )
-              n_file <- n_file[!grepl("_expanded_early\\.csv$", n_file)]
-              file.rename(n_file, sub("\\.csv$", "_expanded_early.csv", n_file))
+              n_file <- n_file[!grepl("_expanded_", n_file)]
+              if (length(n_file) > 0) {
+                target <- sub("\\.csv$", "_expanded_early.csv", n_file)
+                file.copy(n_file, target, overwrite = TRUE)
+                file.remove(n_file)
+              }
             }
 
             exp_late <- if (nrow(b_late) > 0) {
@@ -390,8 +402,12 @@ survey_comps <- function(
                 pattern = "^age_years_samples.*\\.csv$",
                 full.names = TRUE
               )
-              n_file <- n_file[!grepl("_expanded_late\\.csv$", n_file)]
-              file.rename(n_file, sub("\\.csv$", "_expanded_late.csv", n_file))
+              n_file <- n_file[!grepl("_expanded_", n_file)]
+              if (length(n_file) > 0) {
+                target <- sub("\\.csv$", "_expanded_late.csv", n_file)
+                file.copy(n_file, target, overwrite = TRUE)
+                file.remove(n_file)
+              }
             }
 
             out$age$expanded <- list(
