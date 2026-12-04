@@ -129,7 +129,7 @@ if (pull_fresh) {
   )
 } #/ data download
 
-# Little colname edits specific to hook and line survey ----------------------------
+# Little colname edits specific to hook and line survey --
 # The bio data column names from nwfscSurvey::pull_hkl_cache() are in snake case; update data colnames so plotting functions will work:
 
 # Change col names for age and length
@@ -141,7 +141,7 @@ bio.HKL$bio_data$Latitude_dd <- bio.HKL$bio_data$drop_latitude_degrees
 bio.HKL$bio_data$Depth_m <- bio.HKL$bio_data$drop_depth_meters
 
 ###############################################################################
-# Strata for index calculation and length/age comps
+# Strata for index calculation and length/age comps ---------------------------
 ###############################################################################
 # New suggested strata for 2027
 # From north to south: *_wa, *_n, *_pc, *_s. The first two are 'north' and the latter two are 'south':
@@ -259,7 +259,7 @@ abline(v = 34.5, col = 'red')
 grDevices::dev.off()
 
 ###############################################################################
-# Length and age comps
+# Length and age comps --------------------------------------------------------
 ###############################################################################
 # Adapted from Brian's 2021 script.
 ##There are a few remaining tasks (Brian's notes in 2021, can remove later)
@@ -340,7 +340,7 @@ usethis::use_data(
 )
 
 ###############################################################################
-# Exploratory figures
+# Exploratory figures ---------------------------------------------------------
 ###############################################################################
 # save to base_dir = "data_output/NOAA surveys"
 
