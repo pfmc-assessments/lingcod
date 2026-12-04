@@ -37,20 +37,23 @@
 #'   # info on all current rec fleets
 #'   get_fleet("rec")
 #'
-#'   # info on all fleets in 2021 models (excludes duplicates)
+#'   # info on all fleets in 2027 models (excludes duplicates)
 #'   get_fleet()
+#'
+#'   # info on all fleets in 2021 models (excludes duplicates)
+#'   get_fleet(yr = 2021)
 #'
 #'   # info on all fleets in 2019 models
 #'   # (includes separate rows for TRI_Early and TRI_Late)
 #'   get_fleet(yr = 2019)
 
 get_fleet <- function(value = NULL,
-                      yr = 2021,
+                      yr = 2027,
                       area = NULL,
                       ignore.case = TRUE,
                       col = NULL){
-  if (!yr %in% c(2019, 2021)) {
-    stop("Input 'yr' needs to be 2019 or 2021")
+  if (!yr %in% c(2019, 2021, 2027)) {
+    stop("Input 'yr' needs to be 2019, 2021, or 2027")
   }
 
   # read table of fleet info
@@ -81,7 +84,7 @@ get_fleet <- function(value = NULL,
           paste(names(fleets), collapse = ", "))
   }
 
-  if (yr == 2021) {
+  if (yr %in% c(2021, 2027)) {
     colname <- "fleet"
     # remove duplicates associated with separate fleets in earlier years
     fleets <- fleets[!duplicated(fleets$num),]
