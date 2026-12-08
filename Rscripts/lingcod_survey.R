@@ -336,7 +336,9 @@ usethis::use_data(
   lenCompS_WCGBTS,
   lenCompN_Triennial,
   lenCompS_Triennial,
-  lenCompS_HKL
+  lenCompS_HKL,
+  
+  overwrite = TRUE
 )
 
 ###############################################################################
