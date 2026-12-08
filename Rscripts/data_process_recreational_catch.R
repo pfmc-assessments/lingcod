@@ -67,14 +67,20 @@ ling_inputs_n <- get_inputs_ling(
 ca_hist_n <- ling_inputs_n$dat$catch |>
   dplyr::filter(fleet == get_fleet("Rec_CA")$num,
                 year <= 1980) |>
-  dplyr::select(year, catch)
+  dplyr::select(year, catch) |>
+  dplyr::mutate(fleet = "CA_rec", 
+                stock = "north",
+                source = "2021_model")
   
 ling_inputs_s <- get_inputs_ling(
   dir = "models/models from previous years/2021.s.018.001_fixTri3")
 ca_hist_s <- ling_inputs_s$dat$catch |>
   dplyr::filter(fleet == get_fleet("Rec_CA")$num,
                 year <= 1980) |>
-  dplyr::select(year, catch)
+  dplyr::select(year, catch) |>
+  dplyr::mutate(fleet = "CA_rec", 
+                stock = "south",
+                source = "2021_model")
 
 
 ############################################################################################-
@@ -137,6 +143,8 @@ rec_catch <- catch_recent |>
   dplyr::summarize("total_mt" = sum(TOTAL_MORTALITY_MT, na.rm = TRUE),
                    "retain_mt" = sum(RETAINED_MT, na.rm = TRUE),
                    "dead_discard_mt" = sum(RELEASED_DEAD_MT, na.rm = TRUE)) |>
+  dplyr::mutate(source = "recfin", 
+                fleet = paste0(state,"_rec")) |>
   data.frame()
 
 #Summarize by year, state, and stock
@@ -145,7 +153,8 @@ rec_catch <- catch_recent |>
   dplyr::summarize("total_mt" = sum(TOTAL_MORTALITY_MT, na.rm = TRUE),
                    "retain_mt" = sum(RETAINED_MT, na.rm = TRUE),
                    "dead_discard_mt" = sum(RELEASED_DEAD_MT, na.rm = TRUE)) |>
-  dplyr::mutate(source = "recfin") |>
+  dplyr::mutate(source = "recfin",
+                fleet = paste0(state,"_rec")) |>
   data.frame()
 
 #TODO: Interpolate any missing values
@@ -191,7 +200,8 @@ mrfss_catch <- catch_mrfss |>
       TRUE ~ NA),
     source = dplyr::case_when(
       state == "CA" ~ "mrfss_albin",
-      TRUE ~ "mrfss")
+      TRUE ~ "mrfss"),
+    fleet = paste0(state, "_rec")
   ) |>
   data.frame()
 
@@ -211,6 +221,18 @@ mrfss_catch <- catch_mrfss |>
       TRUE ~ "mrfss")
   ) |>
   data.frame()
+
+#Split out whatever mrfss_catch variable is used above to a longer dataframe
+mrfss_catch <- mrfss_catch |> 
+  dplyr::select(-total_mt) |> #need to remove this so that can pivot longer with stock specific values
+  tidyr::pivot_longer(
+    cols = c(total_mt_north, total_mt_south),
+    names_to = "stock",
+    names_prefix = "total_mt_",
+    values_to = "total_mt"
+  ) |>
+  dplyr::mutate(fleet = paste0(state, "_rec")) |>
+  data.frame()
   
 ##TODO: Interpolate any missing values
 
@@ -223,7 +245,7 @@ mrfss_catch <- catch_mrfss |>
 
 mean_len_wa = 67.76 #Hard coded from data_recreational_comps.R
 
-#
+#Summarize by year, and state and add stock split. Note the mode is UNK here
 hist_wa_catch <- catch_hist$WA |>
   dplyr::group_by(year, state, mode) |>
   dplyr::summarize("total_n" = sum(RETAINED_NUM, na.rm = TRUE)) |>
@@ -231,7 +253,9 @@ hist_wa_catch <- catch_hist$WA |>
     #calc_w = lw.WCGBTS[["all"]][["a"]] * (67.76)^(lw.WCGBTS[["all"]][["b"]]) / 1000
     calc_w_mt = 0.000002802 * (mean_len_wa)^(3.2766) / 1000,
     retained_mt = total_n * calc_w_mt,
-    source = "histWA"
+    source = "histWA",
+    stock = "north",
+    fleet = paste0(state, "_rec")
   ) |>
   data.frame()
   
@@ -255,16 +279,59 @@ catch_hist$OR <- recfintools::getWeightHist(
   verbose = TRUE
 )
 
+#Summarize by year, state, and mode and add stock split.
 hist_or_catch <- catch_hist$OR |>
   dplyr::group_by(year, state, mode) |>
   dplyr::mutate(retained_mt = sum(NUMBER_OF_FISH * calc_wgt_kg/1000)) |>
   dplyr::summarize("total_n" = sum(NUMBER_OF_FISH, na.rm = TRUE),
-                   "reatined_mt" = sum(retained_mt, na.rm = TRUE)) |>
-  dplyr::mutate(source = "histOR") |>
+                   "retained_mt" = sum(retained_mt, na.rm = TRUE)) |>
+  dplyr::mutate(source = "histOR",
+                stock = "north",
+                fleet = paste0(state, "_rec")) |>
+  data.frame()
+
+#Now combine over mode since total in weight in provided
+hist_or_catch <- hist_or_catch |>
+  dplyr::group_by(year, state) |>
+  dplyr::summarize("retained_mt" = sum(retained_mt, na.rm = TRUE)) |>
+  dplyr::mutate(source = "histOR",
+                stock = "north",
+                fleet = paste0(state, "_rec")) |>
   data.frame()
 
 #TODO: Confirm NUMBER_OF_FISH is retained, and not total mortality
 
+
+
+############################################################################################-
+#	Get into model format as output as .rda ------------
+############################################################################################-
+
+#Combine all the various datasets into a single variable. Keep only a subset
+#for use in the .rda file. Convert various names of catch in weight to a single 
+#"catch" term
+var_names <- c("year", "stock", "fleet", "catch", "source")
+
+catch_rec <- dplyr::bind_rows(
+  ca_hist_n[,var_names],
+  ca_hist_s[,var_names],
+  hist_wa_catch |> 
+    dplyr::rename(catch = retained_mt) |>
+    dplyr::select(all_of(var_names)),
+  hist_or_catch |> 
+    dplyr::rename(catch = retained_mt) |>
+    dplyr::select(all_of(var_names)),
+  mrfss_catch |> 
+    dplyr::rename(catch = total_mt) |>
+    dplyr::select(all_of(var_names)),
+  rec_catch |> 
+    dplyr::rename(catch = total_mt) |>
+    dplyr::select(all_of(var_names))
+)
+  
+catch_rec <- catch_rec |>
+  dplyr::arrange(stock, fleet, year)
+usethis::use_data(catch_rec, overwrite = TRUE)
 
 
 #------------------------------------------------------------------------------#
