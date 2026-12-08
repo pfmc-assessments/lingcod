@@ -307,9 +307,9 @@ hist_or_catch <- hist_or_catch |>
 #	Get into model format as output as .rda ------------
 ############################################################################################-
 
-#Combine all the various datasets into a single variable. Keep only a subset
-#for use in the .rda file. Convert various names of catch in weight to a single 
-#"catch" term
+#Combine all the various datasets into a single dataset. For the .rda, use only
+#a subset of the variables. Convert the columns names for catch in weight to a 
+#single "catch" term
 var_names <- c("year", "stock", "fleet", "catch", "source")
 
 catch_rec <- dplyr::bind_rows(
@@ -332,6 +332,10 @@ catch_rec <- dplyr::bind_rows(
 catch_rec <- catch_rec |>
   dplyr::arrange(stock, fleet, year)
 usethis::use_data(catch_rec, overwrite = TRUE)
+
+#Save the .rda as a csv as well
+write.csv(catch_rec, file.path(dir, "data_output", "Recreational", "catch_rec_model.csv"))
+
 
 
 #------------------------------------------------------------------------------#
