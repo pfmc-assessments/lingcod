@@ -13,7 +13,9 @@
 #Assigns some Humboldt county records to South area now. About 20% of north records
 #now assigned to south.
 #2. Using recfintools for data processing. 
-#3. 
+#3. Explicitly using only PC/PR modes and ocean area samples. In 2021 this was not
+#explicitly done, though provided data by state partners could have done this. 
+
 
 #TODOs:
 #Will fill in later
