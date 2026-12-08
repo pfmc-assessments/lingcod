@@ -1,38 +1,278 @@
-# Process recreational catch
+############################################################################################-
+#	Recreational data-processing for lingcod 2027
+#
+# Components copied from \doc\catch.Rmd from 2021 and moved here. 
+# These were then Updated based on recfintools package for 2027 cycle. 
+#
 # Results are saved in ..\data-raw\catch.RData <- update location as necessary
 #
-# TO DO (from 2021)
-# 1.  Think about splitting catch_comm_CA_CALCOM ERK into area
-# where right now it is all going to the North
-# 2. for catch_rec_2000 maybe assign only a portion of Redwood
-# from early years to the north model
+# Created by Brian Langseth
+############################################################################################-
+
+#Notable changes from last assessment
+#1. Work from recfintools package, though use same historical catch recon for
+# CA from 2021. What this means is that recent WA catch is now in weight. 
+#2. Simplify the processing for catch, which was previously all in doc/catch.rmd
+
+#TO DO
+#1. Add SEBS data to oregon
+#2. Add COVID era additions to CA
+#3. Fill in any gaps
+
+###############################################################################-
+# Set up objects and file paths -----------------------
+###############################################################################-
+
+#Install the recfintools package from github
+remotes::install_github("pfmc-assessments/recfintools")
+library(recfintools)
+
+#Load all lingcod package files
+devtools::load_all()
+
+#Folder where the lingcod git repository is on computer
+dir = getwd()
+
+
+###############################################################################-
+#	Load Data -----------------------
+###############################################################################-
+
+#Load all rec catch and comp data. This script uses only catches, so focus on files 
+#with catch in them: 
+# catch_hist - CTE503, CTE507, CTE508 (historical reconstructions for WA, OR, and CA), 
+# catch_mrfss - CTE008 (mrfss era catches), and
+# catch_recent - CTE501 (recent years of catch).
+recfintools::readData(path = file.path(dir, "data-raw", "Recreational"), species = "LINGCOD", verbose = TRUE)
+rm(list = c("bds_recent_len", "bds_recent_age")) #keep bds_mrfss for avgW calcs
+
+#California does not have a historical catch reconstruction for lingcod in RecFIN
+#so remove the catch_hist$CA element of the list which is empty so that clean_catch()
+#can work
+catch_hist <- catch_hist[-3]
+
+#Clean each file - but keep in records flagged for removal (using clean = FALSE)
+#so can see what records clean_catch suggests should be removed. 
+catch_recent <- recfintools::clean_catch(data = catch_recent, clean = TRUE, verbose = TRUE)
+catch_mrfss <- recfintools::clean_catch(data = catch_mrfss, clean = TRUE, verbose = TRUE)
+catch_hist <- recfintools::clean_catch(data = catch_hist, clean = TRUE, verbose = TRUE)
+
+
+#Pull in CA historical rec catch data from last assessment:
+#Do so for each of the north and south models. 
+#Set year prior to and including 1980
+
+ling_inputs_n <- get_inputs_ling(
+  dir = "models/models from previous years/2021.n.023.001_fixWAreccatchhistory")
+ca_hist_n <- ling_inputs_n$dat$catch |>
+  dplyr::filter(fleet == get_fleet("Rec_CA")$num,
+                year <= 1980) |>
+  dplyr::select(year, catch)
+  
+ling_inputs_s <- get_inputs_ling(
+  dir = "models/models from previous years/2021.s.018.001_fixTri3")
+ca_hist_s <- ling_inputs_s$dat$catch |>
+  dplyr::filter(fleet == get_fleet("Rec_CA")$num,
+                year <= 1980) |>
+  dplyr::select(year, catch)
+
+
+############################################################################################-
+#	Data Processing ------------
+############################################################################################-
+
+## Recent recfin processing ---------------------------------------------------
+
+##
+#Add area splits at 40`10` based on Port Name (which is really CRFS district)
+##
+
+catch_recent <- catch_recent |>
+  dplyr::mutate(
+    stock = dplyr::case_when(
+      grepl("REDWOOD", RECFIN_PORT_NAME) ~ "north",
+      state == "CA" ~ "south",
+      TRUE ~ "north"
+    )
+  )
+
+##
+#Check records with numbers reported but with weight equal to 0. 
+##
+
+#clean_catch() says there are 10 retained records, and 6 released dead records 
+#where this happens. All occur in California, all south of 40'10, all PR.
+missW <- which(catch_recent$TOTAL_MORTALITY_MT == 0 & 
+                 catch_recent$TOTAL_MORTALITY_NUM > 0)
+temp <- catch_recent[missW,]
+table(temp$year, temp$state, temp$stock)
+
+#Given the sample size, use a simple average weight of the total mortality 
+#for samples not missing weight in these years, state, stock, and mode
+avgW <- catch_recent |>
+  dplyr::group_by(year, state, mode, stock) |>
+  dplyr::filter(!(TOTAL_MORTALITY_MT == 0 & TOTAL_MORTALITY_NUM > 0)) |>
+  dplyr::summarize("mt" = sum(TOTAL_MORTALITY_MT),
+                   "n" = sum(TOTAL_MORTALITY_NUM),
+                   "avgw" = mt/n) |> 
+  data.frame() |>
+  dplyr::filter(year %in% temp$year, 
+                state %in% temp$state, 
+                stock %in% temp$stock,
+                mode %in% temp$mode)
+
+#Use these average weights to adjust missing total MT for these records
+temp <- dplyr::left_join(catch_recent[missW,], 
+                         avgW |> dplyr::select(-mt, -n),
+                         by = dplyr::join_by(year, state, mode, stock))
+catch_recent[missW,"TOTAL_MORTALITY_MT"] <- catch_recent[missW,"TOTAL_MORTALITY_NUM"] * temp$avgw
+
+##
+#Aggregate catches by category
+##
+
+#Summarize by year, state, stock, and mode (even though mode will be combined)
+rec_catch <- catch_recent |> 
+  dplyr::group_by(year, state, mode, stock) |>
+  dplyr::summarize("total_mt" = sum(TOTAL_MORTALITY_MT, na.rm = TRUE),
+                   "retain_mt" = sum(RETAINED_MT, na.rm = TRUE),
+                   "dead_discard_mt" = sum(RELEASED_DEAD_MT, na.rm = TRUE)) |>
+  data.frame()
+
+#Summarize by year, state, and stock
+rec_catch <- catch_recent |> 
+  dplyr::group_by(year, state, stock) |>
+  dplyr::summarize("total_mt" = sum(TOTAL_MORTALITY_MT, na.rm = TRUE),
+                   "retain_mt" = sum(RETAINED_MT, na.rm = TRUE),
+                   "dead_discard_mt" = sum(RELEASED_DEAD_MT, na.rm = TRUE)) |>
+  dplyr::mutate(source = "recfin") |>
+  data.frame()
+
+#TODO: Interpolate any missing values
+
+
+## MRFSS processing --------------------------------------------------
+
+##
+#Add area splits at 40`10`
+##
+
+#MRFSS doesn't have an easy way to split at 40'10. Thus we plan to use the same
+#approach as in 2021, and use Albin et al. 1993 to determine a proportion
+#that splits MRFSS catch in California to North and South of 40'10
+data_albin <- read.csv(file = file.path(dir, "data-raw", "Recreational", 
+                                        "Albin_et_al_1993_Lingcod_rows.csv"),
+                       skip = 1, header = TRUE, check.names = FALSE)
+names(data_albin) <- c("Year", paste0(names(data_albin)[-1], "_", data_albin[1,-1]))
+data_albin <- data_albin |>
+  dplyr::slice(-1) |>
+  dplyr::select(Year, dplyr::contains("Est")) |>
+  dplyr::mutate(across(everything(), as.numeric))
+
+#Weighted mean across years (ie sum total in North and divide by sum total of all)
+albin_prop <- sum(data_albin$`Del Norte / Humboldt_Est`) / sum(data_albin$Total_Est)
+
+
+##
+#Aggregate catches by category
+##
+
+#Summarize by year, state, and mode (even though mode will be combined)
+#and add stock split
+mrfss_catch <- catch_mrfss |>
+  dplyr::group_by(year, state, mode) |>
+  dplyr::summarize("total_mt" = sum(WGT_AB1, na.rm = TRUE) / 1000) |>
+  dplyr::mutate(
+    total_mt_north = dplyr::case_when(
+      state == "CA" ~ total_mt * albin_prop,
+      TRUE ~ total_mt),
+    total_mt_south = dplyr::case_when(
+      state == "CA" ~ total_mt * (1 - albin_prop),
+      TRUE ~ NA),
+    source = dplyr::case_when(
+      state == "CA" ~ "mrfss_albin",
+      TRUE ~ "mrfss")
+  ) |>
+  data.frame()
+
+#Summarize by year, and state and add stock split
+mrfss_catch <- catch_mrfss |> 
+  dplyr::group_by(year, state) |>
+  dplyr::summarize("total_mt" = sum(WGT_AB1, na.rm = TRUE) / 1000) |>
+  dplyr::mutate(
+    total_mt_north = dplyr::case_when(
+      state == "CA" ~ total_mt * albin_prop,
+      TRUE ~ total_mt),
+    total_mt_south = dplyr::case_when(
+      state == "CA" ~ total_mt * (1 - albin_prop),
+      TRUE ~ NA),
+    source = dplyr::case_when(
+      state == "CA" ~ "mrfss_albin",
+      TRUE ~ "mrfss")
+  ) |>
+  data.frame()
+  
+##TODO: Interpolate any missing values
+
+
+## Historical reconstruction processing ---------------------------------------
+
+##
+#Washington
+##
+
+mean_len_wa = 67.76 #Hard coded from data_recreational_comps.R
+
 #
-# PIE IN THE SKY
-# 1.  Recreational catch: MODE, how party boat vs. private boat landings differ
-###############################################################################
-# Set up objects, file paths,
-###############################################################################
+hist_wa_catch <- catch_hist$WA |>
+  dplyr::group_by(year, state, mode) |>
+  dplyr::summarize("total_n" = sum(RETAINED_NUM, na.rm = TRUE)) |>
+  dplyr::mutate(
+    #calc_w = lw.WCGBTS[["all"]][["a"]] * (67.76)^(lw.WCGBTS[["all"]][["b"]]) / 1000
+    calc_w_mt = 0.000002802 * (mean_len_wa)^(3.2766) / 1000,
+    retained_mt = total_n * calc_w_mt,
+    source = "histWA"
+  ) |>
+  data.frame()
+  
+#TODO: Fill in actual values once have them coded
 
-# Input required by user to change these things
-calcom_fleet_TW <- c("TWL", "NET")
-erddapmaxyrmeanbyarea <- 1933
-catch_comm_WA_yearstartpacfin <- 1995
 
-# patterns for dir(file.path("..", "data-raw"), pattern = grep_...)
-grep_recweightfile <- "rec_bio_lingcod"
-grep_rec_501 <- "CTE501"
-grep_rec_mrfss <- "MRFSS-CATCH-ESTIMATES"
-grep_rec_or <- "FINAL RECREATIONAL LANDINGS"
-grep_rec_wa <- "Lingcod_RecCatch"
+##
+#Oregon
+##
 
-# paths for file.path("..", "data-raw", file_...)
-file_albin <- "Albin_et_al_1993_Lingcod_rows.csv"
-file_erddap <- dir(
-  path = file.path("..", "data-raw"),
-  pattern = "earlyCAlingcod",
-  full.names = TRUE,
-  recursive = TRUE
+#Use recfintools::getWeightHist() for pulling in Oregon MRFSS data to use as
+#weight calculations. Provides weights in kg by year and mode. When mode isn't
+#available, aggregates across all records. When weight data isn't available,
+#takes overall average across all records. 
+
+catch_hist$OR <- recfintools::getWeightHist(
+  catch_data = catch_hist$OR,
+  bds_data = bds_mrfss,
+  figure = TRUE,
+  state = "OR",
+  verbose = TRUE
 )
+
+hist_or_catch <- catch_hist$OR |>
+  dplyr::group_by(year, state, mode) |>
+  dplyr::mutate(retained_mt = sum(NUMBER_OF_FISH * calc_wgt_kg/1000)) |>
+  dplyr::summarize("total_n" = sum(NUMBER_OF_FISH, na.rm = TRUE),
+                   "reatined_mt" = sum(retained_mt, na.rm = TRUE)) |>
+  dplyr::mutate(source = "histOR") |>
+  data.frame()
+
+#TODO: Confirm NUMBER_OF_FISH is retained, and not total mortality
+
+
+
+#------------------------------------------------------------------------------#
+#  EVERYTHING BELOW THIS IS COPIED FROM catch.RMD FROM 2021 and NO LONGER NEEDED
+#  SAVING IN CASE WE NEED TO COMPARE AMOUNTS AND MATCH PROCESS FROM 2021
+#  ONCE CONFIRM A MATCH CAN DELETE WHAT IS BELOW
+#------------------------------------------------------------------------------#
+
 ###############################################################################
 # Recreational data
 ###############################################################################
