@@ -3,7 +3,7 @@
 # Pull most recent gemm
 gemm <- nwfscSurvey::pull_gemm(common_name = "lingcod")
 # load file with sector and gear assignment for fleets
-load(here::here("data-raw", "WCGOP", "gemm_dead_discard", "gemm_fleets.Rdata"))
+load(here::here("data-raw", "WCGOP", "gemm_dead_discard", "gemm_fleets.rda"))
 
 #remove other groupings
 data_gemm_dead_discard <- dplyr::left_join(gemm_fleets, gemm, by = "sector") |>
