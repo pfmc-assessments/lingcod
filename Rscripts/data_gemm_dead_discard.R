@@ -6,13 +6,13 @@ library(tidyr)
 # Pull most recent gemm 
 lingcod_gemm <- pull_gemm(common_name = "lingcod")
 
-# load file with secot vs fleet
+# load file with sectot vs fleet
 load("gemm_fleets.rda")
 
 # Add fleet field to gemm
 gemm_by_fleet <- left_join(gemm_fleets,lingcod_gemm,  by = "sector")
 
-save(gemm_by_fleet, file = "gemm_by_fleet.RData")
+save(gemm_by_fleet, file = "gemm_by_fleet.rda")
 
 #remove other groupings
 gemm_by_fleet_area <- gemm_by_fleet %>%
