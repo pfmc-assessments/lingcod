@@ -243,7 +243,7 @@ mrfss_catch <- mrfss_catch |>
 #Washington
 ##
 
-mean_len_wa = 67.76 #Hard coded from data_recreational_comps.R
+mean_len_wa = 65.76 #Hard coded from data_recreational_comps.R
 
 #Summarize by year, and state and add stock split. Note the mode is UNK here
 hist_wa_catch <- catch_hist$WA |>

@@ -481,9 +481,10 @@ wa_length <- out |>
     .groups = "keep"
   ) |>
   data.frame()
-wa_length01_25 <- mean(wa_weight[wa_weight$year > 2000, "length_cm"])
-wa_length85_00 <- mean(wa_weight[wa_weight$year < 2001, "length_cm"])
-wa_lengthALL <- mean(wa_weight$length_cm)
+wa_length01_25 <- mean(wa_length[wa_length$year > 2000, "length_cm"])
+wa_length85_00 <- mean(wa_length[wa_length$year < 2001, "length_cm"])
+wa_length85_94 <- mean(wa_length[wa_length$year < 1995, "length_cm"])
+wa_lengthALL <- mean(wa_length$length_cm)
 
 par(mar = c(5, 4, 4, 4) + 0.3)
 h=barplot(height = wa_length$n, names.arg = wa_length$year, xlab = "Year", ylab = "Number of samples (bars)")
@@ -492,13 +493,14 @@ par(new = TRUE)
 plot(y = wa_length$length_cm, x = h, axes = FALSE, bty = "n", xlab = "", ylab = "", type = "b", pch = 19) #original
 segments(x0 = h[length(1985:2001)], x1 = max(h), y0 = wa_length01_25, col = "orange", lwd = 2)
 segments(x0 = 0, x1 = h[length(1985:2000)], y0 = wa_length85_00, col = "blue", lwd = 2)
+segments(x0 = 0, x1 = h[length(1985:1994)], y0 = wa_length85_94, col = "cyan", lwd = 2)
 abline(h = wa_lengthALL, col = "black", lwd = 2)
 axis(side=4)
 mtext("Mean length in cm (points)", side=4, line=3)
 legend(x = 15, y = 76.5, 
-       c("Mean length", "Overall length", "Mean length 1985-2000", "Mean length 2001-2026"), 
-       col = c(1, 1, "blue", "orange"), lty = c(NA, 1, 1, 1), 
-       pch = c(19, NA, NA, NA), lwd = c(1, 2, 2, 2), bty = "n", cex = 0.8)
+       c("Mean length", "Overall length", "Mean length 1985-1994", "Mean length 1985-2000", "Mean length 2001-2026"), 
+       col = c(1, 1, "cyan", "blue", "orange"), lty = c(NA, 1, 1, 1, 1), 
+       pch = c(19, NA, NA, NA, NA), lwd = c(1, 2, 2, 2, 2), bty = "n", cex = 0.8)
 
 #--------- exploratory figures done. Add more later as needed.
 
