@@ -22,7 +22,7 @@
 
 
 #Install the recfintools package from github
-remotes::install_github("pfmc-assessments/recfintools@v0.1.0")
+remotes::install_github("pfmc-assessments/recfintools")
 library(recfintools)
 
 #Load all lingcod package files
@@ -871,3 +871,185 @@ file.rename(
 
 ageCAAL_N_OR_Rec = ageCAAL_or
 usethis::use_data(ageCAAL_N_OR_Rec, overwrite = TRUE)
+
+
+############################################################################################-
+#
+# Compare sample sizes with previous (2021) assessment----------------
+#
+############################################################################################-
+
+#Seems like the only way to get this is through the base models. Sample size csv's
+#should be in the data-raw folder in Lingcod_2021 but I dont see it
+baseN <- get_inputs_ling(
+  area = "n",
+  dir = "models/models from previous years/2021.n.023.001_fixWAreccatchhistory"
+)
+baseS <- ling_inputs <- get_inputs_ling(
+  area = "s", 
+  dir = "models/models from previous years/2021.s.018.001_fixTri3")
+
+##
+#Lengths
+##
+
+#Obtain sample sizes for each rec fleet from 2021
+wa_len_2021 <- baseN$dat$lencomp[baseN$dat$lencomp$fleet == get_fleet("Rec_WA")$num, c("year", "sex", "Nsamp")]
+or_len_2021 <- baseN$dat$lencomp[baseN$dat$lencomp$fleet == get_fleet("Rec_OR")$num, c("year", "sex", "Nsamp")]
+caN_len_2021 <- baseN$dat$lencomp[baseN$dat$lencomp$fleet == get_fleet("Rec_CA")$num, c("year", "sex", "Nsamp")]
+caS_len_2021 <- baseS$dat$lencomp[baseS$dat$lencomp$fleet == get_fleet("Rec_CA")$num, c("year", "sex", "Nsamp")]
+
+#Obtain sample sizes for reach rec fleet in 2027
+wa_len_2027 <- rbind(
+  lenCompN_WA_Rec$sexed[,c("year", "sex", "input_n")],
+  lenCompN_WA_Rec$unsexed[,c("year", "sex", "input_n")]
+) |> dplyr::arrange(year)
+or_len_2027 <- rbind(
+  lenCompN_OR_Rec$sexed[,c("year", "sex", "input_n")],
+  lenCompN_OR_Rec$unsexed[,c("year", "sex", "input_n")]
+) |> dplyr::arrange(year)
+caN_len_2027 <- rbind(
+  lenCompN_CA_Rec$sexed[,c("year", "sex", "input_n")],
+  lenCompN_CA_Rec$unsexed[,c("year", "sex", "input_n")]
+) |> dplyr::arrange(year)
+caS_len_2027 <- rbind(
+  lenCompS_CA_Rec$sexed[,c("year", "sex", "input_n")],
+  lenCompS_CA_Rec$unsexed[,c("year", "sex", "input_n")]
+) |> dplyr::arrange(year)
+
+#Combine into a single variable, replace NA's with 0, add difference column
+#Output tables as csv files and figures
+wa_compare <- dplyr::full_join(wa_len_2021, wa_len_2027, by = c("year", "sex")) |>
+  dplyr::rename("n2021" = "Nsamp", "n2027" = "input_n") |>
+  (\(x) replace(x, is.na(x), 0))() |>
+  dplyr::mutate("diff" = n2027 - n2021) |> 
+  dplyr::arrange(year)
+#write.csv(wa_compare, file.path(dir, "data_output", "Recreational", "lenComps", "compare_len_sample_sizes_WA.csv"), row.names = FALSE)
+gg <- ggplot(tidyr::pivot_longer(
+  data = wa_compare |> dplyr::filter(year <= 2020),
+  cols = c(n2021, n2027),
+  names_to = "cycle",
+  names_prefix = "n",
+  values_to = "samples"),
+  aes(x = year, y = samples, fill = cycle)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ sex, ncol = 1, labeller = label_both) +
+  labs(title = "Washington Sample Size Differences")
+#ggplot2::ggsave(gg, width = 6, height = 4, filename = file.path(dir, "data_output", "Recreational", "lenComps", "compare_len_sample_sizes_WA.png"))
+
+or_compare <- dplyr::full_join(or_len_2021, or_len_2027, by = c("year", "sex")) |>
+  dplyr::rename("n2021" = "Nsamp", "n2027" = "input_n") |>
+  (\(x) replace(x, is.na(x), 0))() |>
+  dplyr::mutate("diff" = n2027 - n2021) |> 
+  dplyr::arrange(year)
+#write.csv(or_compare, file.path(dir, "data_output", "Recreational", "lenComps", "compare_len_sample_sizes_OR.csv"), row.names = FALSE)
+gg <- ggplot(tidyr::pivot_longer(
+  data = or_compare |> dplyr::filter(year <= 2020),
+  cols = c(n2021, n2027),
+  names_to = "cycle",
+  names_prefix = "n",
+  values_to = "samples"),
+  aes(x = year, y = samples, fill = cycle)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ sex, ncol = 1, labeller = label_both) +
+  labs(title = "Oregon Sample Size Differences")
+#ggplot2::ggsave(gg, width = 6, height = 4, filename = file.path(dir, "data_output", "Recreational", "lenComps", "compare_len_sample_sizes_OR.png"))
+
+caN_compare <- dplyr::full_join(caN_len_2021, caN_len_2027, by = c("year", "sex")) |>
+  dplyr::rename("n2021" = "Nsamp", "n2027" = "input_n") |>
+  (\(x) replace(x, is.na(x), 0))() |>
+  dplyr::mutate("diff" = n2027 - n2021) |> 
+  dplyr::arrange(year)
+#write.csv(caN_compare, file.path(dir, "data_output", "Recreational", "lenComps", "compare_len_sample_sizes_CA_N.csv"), row.names = FALSE)
+gg <- ggplot(tidyr::pivot_longer(
+  data = caN_compare |> dplyr::filter(year <= 2020),
+  cols = c(n2021, n2027),
+  names_to = "cycle",
+  names_prefix = "n",
+  values_to = "samples"),
+  aes(x = year, y = samples, fill = cycle)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ sex, ncol = 1, labeller = label_both) +
+  labs(title = "California North Sample Size Differences")
+#ggplot2::ggsave(gg, width = 6, height = 4, filename = file.path(dir, "data_output", "Recreational", "lenComps", "compare_len_sample_sizes_CA_N.png"))
+
+caS_compare <- dplyr::full_join(caS_len_2021, caS_len_2027, by = c("year", "sex")) |>
+  dplyr::rename("n2021" = "Nsamp", "n2027" = "input_n") |>
+  (\(x) replace(x, is.na(x), 0))() |>
+  dplyr::mutate("diff" = n2027 - n2021) |> 
+  dplyr::arrange(year)
+#write.csv(caS_compare, file.path(dir, "data_output", "Recreational", "lenComps", "compare_len_sample_sizes_CA_S.csv"), row.names = FALSE)
+gg <- ggplot(tidyr::pivot_longer(
+  data = caS_compare |> dplyr::filter(year <= 2020),
+  cols = c(n2021, n2027),
+  names_to = "cycle",
+  names_prefix = "n",
+  values_to = "samples"),
+  aes(x = year, y = samples, fill = cycle)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ sex, ncol = 1, labeller = label_both) +
+  labs(title = "California South Sample Size Differences")
+#ggplot2::ggsave(gg, width = 6, height = 4, filename = file.path(dir, "data_output", "Recreational", "lenComps", "compare_len_sample_sizes_CA_S.png"))
+
+
+##
+#Ages
+##
+
+#Obtain sample sizes for each rec fleet from 2021 - These are CAAL
+wa_age_2021 <- baseN$dat$agecomp[baseN$dat$agecomp$fleet == get_fleet("Rec_WA")$num, c("year", "sex", "Nsamp")] |>
+  dplyr::group_by(year, sex) |>
+  dplyr::summarize("Nsamp" = sum(Nsamp)) |> 
+  dplyr::arrange(year)
+or_age_2021 <- baseN$dat$agecomp[baseN$dat$agecomp$fleet == get_fleet("Rec_OR")$num, c("year", "sex", "Nsamp")] |>
+  dplyr::group_by(year, sex) |>
+  dplyr::summarize("Nsamp" = sum(Nsamp)) |> 
+  dplyr::arrange(year)
+
+#Obtain sample sizes for reach rec fleet in 2027
+wa_age_2027 <- ageCAAL_N_WA_Rec |>
+  dplyr::group_by(year, sex) |>
+  dplyr::summarize("input_n" = sum(input_n)) |> 
+  dplyr::arrange(year)
+or_age_2027 <- ageCAAL_N_OR_Rec |>
+  dplyr::group_by(year, sex) |>
+  dplyr::summarize("input_n" = sum(input_n)) |> 
+  dplyr::arrange(year)
+
+#Combine into a single variable, replace NA's with 0, add difference column
+#Output tables as csv files and figures
+wa_compare <- dplyr::full_join(wa_age_2021, wa_age_2027, by = c("year", "sex")) |>
+  dplyr::rename("n2021" = "Nsamp", "n2027" = "input_n") |>
+  (\(x) replace(x, is.na(x), 0))() |>
+  dplyr::mutate("diff" = n2027 - n2021) |> 
+  dplyr::arrange(year)
+#write.csv(wa_compare, file.path(dir, "data_output", "Recreational", "ageComps", "compare_CAAL_sample_sizes_WA.csv"), row.names = FALSE)
+gg <- ggplot(tidyr::pivot_longer(
+  data = wa_compare |> dplyr::filter(year <= 2020),
+  cols = c(n2021, n2027),
+  names_to = "cycle",
+  names_prefix = "n",
+  values_to = "samples"),
+  aes(x = year, y = samples, fill = cycle)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ sex, ncol = 1, labeller = label_both) +
+  labs(title = "Washington Sample Size Differences CAAL")
+#ggplot2::ggsave(gg, width = 6, height = 4, filename = file.path(dir, "data_output", "Recreational", "ageComps", "compare_CAAL_sample_sizes_WA.png"))
+
+or_compare <- dplyr::full_join(or_age_2021, or_age_2027, by = c("year", "sex")) |>
+  dplyr::rename("n2021" = "Nsamp", "n2027" = "input_n") |>
+  (\(x) replace(x, is.na(x), 0))() |>
+  dplyr::mutate("diff" = n2027 - n2021) |> 
+  dplyr::arrange(year)
+#write.csv(or_compare, file.path(dir, "data_output", "Recreational", "ageComps", "compare_CAAL_sample_sizes_OR.csv"), row.names = FALSE)
+gg <- ggplot(tidyr::pivot_longer(
+  data = or_compare |> dplyr::filter(year <= 2020),
+  cols = c(n2021, n2027),
+  names_to = "cycle",
+  names_prefix = "n",
+  values_to = "samples"),
+  aes(x = year, y = samples, fill = cycle)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ sex, ncol = 1, labeller = label_both) +
+  labs(title = "Oregon Sample Size Differences CAAL")
+#ggplot2::ggsave(gg, width = 6, height = 4, filename = file.path(dir, "data_output", "Recreational", "ageComps", "compare_CAAL_sample_sizes_OR.png"))
