@@ -201,25 +201,11 @@ survey_comps <- function(
               month = month,
               fleet = fleet_num,
               strata = strata_triennial_early,
-              dir = len_dir,
+              dir = NULL, #in-memory only!
               verbose = FALSE
             )
           } else {
             NULL
-          }
-          # rename the sample counts file for expanded comps - prevents overwrite by later calls to get_expanded_comps, etc.
-          if (!is.null(expanded_early)) {
-            n_file <- list.files(
-              len_dir,
-              pattern = "^length_cm_samples.*\\.csv$",
-              full.names = TRUE
-            )
-            n_file <- n_file[!grepl("_expanded_", n_file)]
-            if (length(n_file) > 0) {
-              target <- sub("\\.csv$", "_expanded_early.csv", n_file)
-              file.copy(n_file, target, overwrite = TRUE)
-              file.remove(n_file)
-            }
           }
 
           # Expand late comps using late strata
@@ -234,26 +220,11 @@ survey_comps <- function(
               month = month,
               fleet = fleet_num,
               strata = strata_triennial_late,
-              dir = len_dir,
+              dir = NULL,
               verbose = FALSE
             )
           } else {
             NULL
-          }
-
-          if (!is.null(expanded_late)) {
-            # rename the sample counts file for expanded comps - prevents overwrite by later calls to get_expanded_comps, etc.
-            n_file <- list.files(
-              len_dir,
-              pattern = "^length_cm_samples.*\\.csv$",
-              full.names = TRUE
-            )
-            n_file <- n_file[!grepl("_expanded_", n_file)]
-            if (length(n_file) > 0) {
-              target <- sub("\\.csv$", "_expanded_late.csv", n_file)
-              file.copy(n_file, target, overwrite = TRUE)
-              file.remove(n_file)
-            }
           }
 
           # Bind together the early and late expansions
@@ -261,6 +232,36 @@ survey_comps <- function(
             sexed = rbind(expanded_early$sexed, expanded_late$sexed),
             unsexed = rbind(expanded_early$unsexed, expanded_late$unsexed)
           )
+
+          # Save combined expanded comps to CSV (special for Triennial)
+          if (!is.null(len_dir)) {
+            bin_range <- paste0(min(len_bins), "_", max(len_bins))
+            fn_suffix <- nwfscSurvey:::format_species_project_suffix(
+              setNames(bio_l_sub, tolower(names(bio_l_sub)))
+            )
+            if (!is.null(out$length$expanded$sexed) &&
+                nrow(out$length$expanded$sexed) > 0) {
+              write.csv(
+                out$length$expanded$sexed,
+                file = file.path(
+                  len_dir,
+                  paste0("length_cm_sexed_expanded_", bin_range, fn_suffix, ".csv")
+                ),
+                row.names = FALSE
+              )
+            }
+            if (!is.null(out$length$expanded$unsexed) &&
+                nrow(out$length$expanded$unsexed) > 0) {
+              write.csv(
+                out$length$expanded$unsexed,
+                file = file.path(
+                  len_dir,
+                  paste0("length_cm_unsexed_expanded_", bin_range, fn_suffix, ".csv")
+                ),
+                row.names = FALSE
+              )
+            }
+          }
         } else if (ds == "WCGBTS") {
           out$length$expanded <- nwfscSurvey::get_expanded_comps(
             bio_data = bio_l_sub,
@@ -339,9 +340,10 @@ survey_comps <- function(
         # Expanded age comps
         if (row_cfg$expand_age && !is.null(catch_sub)) {
           if (ds == "Triennial") {
-            b_early <- bio_a_valid[bio_a_valid$Year <= 1986, ]
+            b_early <- bio_a_valid[bio_a_valid$Year <= 1986, ] # Breaks for early vs late period
             b_late <- bio_a_valid[bio_a_valid$Year >= 1989, ]
 
+            # Expand early comps using early strata
             exp_early <- if (nrow(b_early) > 0) {
               nwfscSurvey::get_expanded_comps(
                 bio_data = b_early,
@@ -354,28 +356,14 @@ survey_comps <- function(
                 fleet = fleet_num,
                 strata = strata_triennial_early,
                 ageerr = ageerr,
-                dir = age_dir,
+                dir = NULL,
                 verbose = FALSE
               )
             } else {
               NULL
             }
 
-            # rename files to early and late if needed
-            if (!is.null(exp_early)) {
-              n_file <- list.files(
-                age_dir,
-                pattern = "^age_years_samples.*\\.csv$",
-                full.names = TRUE
-              )
-              n_file <- n_file[!grepl("_expanded_", n_file)]
-              if (length(n_file) > 0) {
-                target <- sub("\\.csv$", "_expanded_early.csv", n_file)
-                file.copy(n_file, target, overwrite = TRUE)
-                file.remove(n_file)
-              }
-            }
-
+            # Expand late comps using late strata
             exp_late <- if (nrow(b_late) > 0) {
               nwfscSurvey::get_expanded_comps(
                 bio_data = b_late,
@@ -388,32 +376,47 @@ survey_comps <- function(
                 fleet = fleet_num,
                 strata = strata_triennial_late,
                 ageerr = ageerr,
-                dir = age_dir,
+                dir = NULL,
                 verbose = FALSE
               )
             } else {
               NULL
             }
 
-            # rename files to early and late if needed
-            if (!is.null(exp_late)) {
-              n_file <- list.files(
-                age_dir,
-                pattern = "^age_years_samples.*\\.csv$",
-                full.names = TRUE
-              )
-              n_file <- n_file[!grepl("_expanded_", n_file)]
-              if (length(n_file) > 0) {
-                target <- sub("\\.csv$", "_expanded_late.csv", n_file)
-                file.copy(n_file, target, overwrite = TRUE)
-                file.remove(n_file)
-              }
-            }
-
             out$age$expanded <- list(
               sexed = rbind(exp_early$sexed, exp_late$sexed),
               unsexed = rbind(exp_early$unsexed, exp_late$unsexed)
             )
+
+            # Save combined expanded comps to CSV - special for Triennial survey
+            if (!is.null(age_dir)) {
+              bin_range <- paste0(min(age_bins), "_", max(age_bins))
+              fn_suffix <- nwfscSurvey:::format_species_project_suffix(
+                setNames(bio_a_valid, tolower(names(bio_a_valid)))
+              )
+              if (!is.null(out$age$expanded$sexed) &&
+                  nrow(out$age$expanded$sexed) > 0) {
+                write.csv(
+                  out$age$expanded$sexed,
+                  file = file.path(
+                    age_dir,
+                    paste0("age_years_sexed_expanded_", bin_range, fn_suffix, ".csv")
+                  ),
+                  row.names = FALSE
+                )
+              }
+              if (!is.null(out$age$expanded$unsexed) &&
+                  nrow(out$age$expanded$unsexed) > 0) {
+                write.csv(
+                  out$age$expanded$unsexed,
+                  file = file.path(
+                    age_dir,
+                    paste0("age_years_unsexed_expanded_", bin_range, fn_suffix, ".csv")
+                  ),
+                  row.names = FALSE
+                )
+              }
+            }
           } else if (ds == "WCGBTS") {
             out$age$expanded <- nwfscSurvey::get_expanded_comps(
               bio_data = bio_a_valid,
