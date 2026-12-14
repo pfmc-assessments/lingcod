@@ -83,6 +83,30 @@ ca_hist_s <- ling_inputs_s$dat$catch |>
                 source = "2021_model")
 
 
+#Pull in SEBS (shore and estuarine) data estimates for Oregon from Ali
+or_sebs <- readxl::read_excel(
+  file.path(dir,"data-raw", "Recreational", "Lingcod_Shore and Estuary Estimates_updated_2026.xlsx"), 
+  sheet = "FINAL", na = "NULL") |>
+  dplyr::rename(year = "YEAR")
+or_sebs$stock = "north"
+or_sebs$fleet = "OR_rec"
+or_sebs$source = "sebs"
+
+
+#Pull in California Covid corrections. Only need to fill the gaps in 2020 since
+#reallocated rockfish genus estimates for 2020 and 2021 do not include lingcod
+#These are total (kept + dead discard).
+ca_covid <- readxl::read_excel(
+  file.path(dir,"data-raw", "Recreational", "MortProxy_Apr-Jun2020_LingcodRedbandedYellowtail.xlsx"), 
+  sheet = "Lingcod", skip = 1, na = "NULL")
+ca_covid$total_mt <- rowSums(ca_covid[,-1])
+ca_covid$stock <- c("north", "south")
+ca_covid$year <- 2020
+ca_covid$fleet <- "CA_rec"
+ca_covid$source <- "covid"
+
+
+
 ############################################################################################-
 #	Data Processing ------------
 ############################################################################################-
@@ -279,10 +303,11 @@ catch_hist$OR <- recfintools::getWeightHist(
   verbose = TRUE
 )
 
-#Summarize by year, state, and mode and add stock split.
+#Summarize by year, state, and mode and add stock split. Historical estimates 
+#are retained only. 
 hist_or_catch <- catch_hist$OR |>
   dplyr::group_by(year, state, mode) |>
-  dplyr::mutate(retained_mt = sum(NUMBER_OF_FISH * calc_wgt_kg/1000)) |>
+  dplyr::mutate(retained_mt = NUMBER_OF_FISH * calc_wgt_kg/1000) |>
   dplyr::summarize("total_n" = sum(NUMBER_OF_FISH, na.rm = TRUE),
                    "retained_mt" = sum(retained_mt, na.rm = TRUE)) |>
   dplyr::mutate(source = "histOR",
@@ -290,7 +315,8 @@ hist_or_catch <- catch_hist$OR |>
                 fleet = paste0(state, "_rec")) |>
   data.frame()
 
-#Now combine over mode since total in weight in provided
+#Now combine over mode since total in weight in provided. Historical estimates 
+#are retained only.
 hist_or_catch <- hist_or_catch |>
   dplyr::group_by(year, state) |>
   dplyr::summarize("retained_mt" = sum(retained_mt, na.rm = TRUE)) |>
@@ -299,17 +325,19 @@ hist_or_catch <- hist_or_catch |>
                 fleet = paste0(state, "_rec")) |>
   data.frame()
 
-#TODO: Confirm NUMBER_OF_FISH is retained, and not total mortality
+#TODO: Add dead discard estimates. 
 
 
 
 ############################################################################################-
-#	Get into model format as output as .rda ------------
+#	Get into model format, fill gaps, and discard amounts, and then output as .rda and .csv ------------
 ############################################################################################-
 
+##
 #Combine all the various datasets into a single dataset. For the .rda, use only
 #a subset of the variables. Convert the columns names for catch in weight to a 
 #single "catch" term
+##
 var_names <- c("year", "stock", "fleet", "catch", "source")
 
 catch_rec <- dplyr::bind_rows(
@@ -326,14 +354,37 @@ catch_rec <- dplyr::bind_rows(
     dplyr::select(all_of(var_names)),
   rec_catch |> 
     dplyr::rename(catch = total_mt) |>
+    dplyr::select(all_of(var_names)),
+  ca_covid |>
+    dplyr::rename(catch = total_mt) |>
+    dplyr::select(all_of(var_names)),
+  or_sebs |>
+    dplyr::rename(catch = TOTAL) |>
     dplyr::select(all_of(var_names))
-)
-  
-catch_rec <- catch_rec |>
+) |>  
   dplyr::arrange(stock, fleet, year)
+
+
+##
+#Fill in any remaining gaps
+##
+
+#TO DO: Fill in gaps if not done above
+
+
+##
+#Add discards
+##
+
+#TO DO: Add discards to estimates that dont have discards included. Just for HistOr and HistWA
+
+
+##
+#Save the overall catch file as an .rda and .csv
+##
+
 usethis::use_data(catch_rec, overwrite = TRUE)
 
-#Save the .rda as a csv as well
 write.csv(catch_rec, file.path(dir, "data_output", "Recreational", "catch_rec_model.csv"))
 
 
