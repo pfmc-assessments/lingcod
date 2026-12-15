@@ -181,8 +181,6 @@ rec_catch <- catch_recent |>
                 fleet = paste0(state,"_rec")) |>
   data.frame()
 
-#TODO: Interpolate any missing values
-
 
 ## MRFSS processing --------------------------------------------------
 
@@ -370,6 +368,8 @@ hist_wa_catch <- catch_hist$WA |>
   
 #TODO: Fill in actual values once have them coded
 
+#TODO: Add dead discard estimates. 
+
 
 ##
 #Oregon
@@ -467,8 +467,15 @@ out <- catch_rec %>%
 #Fill in any remaining gaps
 ##
 
-#Replace the 2004 estimate from MRFSS with an interpolate estimate from 2003 and 2005
-#The reason is that the MRFSS 2004 estimate 
+#Replace the 2004 estimates from MRFSS with an interpolated estimate from 2003 and 2005
+#The reason is that the MRFSS 2004 estimate is not complete. This is also what was
+#done for 2021 cycle
+out[which(out$year == 2004 & out$fleet == "CA_rec"), "catch"] <- out |>
+  dplyr::filter(year %in% c(2003, 2005), fleet == "CA_rec") |>
+  dplyr::group_by(stock) |>
+  dplyr::summarize(interp = mean(catch)) |>
+  dplyr::select(interp)
+out[which(out$year == 2004 & out$fleet == "CA_rec"), "source"] <- "interpolate"
 
 
 ##
@@ -481,10 +488,10 @@ out <- catch_rec %>%
 ##
 #Save the overall catch file as an .rda and .csv
 ##
+data_recreational_catch <- out
+usethis::use_data(data_recreational_catch, overwrite = TRUE)
 
-usethis::use_data(catch_rec, overwrite = TRUE)
-
-write.csv(catch_rec, file.path(dir, "data_output", "Recreational", "catch_rec_model.csv"))
+write.csv(catch_rec, file.path(dir, "data_output", "Recreational", "catch_recreational.csv"))
 
 
 
