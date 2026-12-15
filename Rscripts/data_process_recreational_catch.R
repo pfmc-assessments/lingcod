@@ -16,9 +16,12 @@
 #2. Simplify the processing for catch, which was previously all in doc/catch.rmd
 #3. Filled in gaps for sampling PC in 1993-1995 for CA.
 #4. Added COVID era additions to 2020 for CA.
+#5. Used 1974-1978 OR landings directly from Ali, which are slightly different
+# from those pulled from the 2021 model
 
 #TO DO
-#1. Add discard amoutns to historical OR and historical WA if they exist. 
+#1. Add discard amounts to historical OR and historical WA if they exist. Add
+# to 1990 - 2004 for Washington.
 #2. Update OR amounts in 1974-1978, which were taken from 2017 assessment in 2021
 
 ###############################################################################-
@@ -106,6 +109,17 @@ ca_covid$stock <- c("north", "south")
 ca_covid$year <- 2020
 ca_covid$fleet <- "CA_rec"
 ca_covid$source <- "covid"
+
+
+#Pull in 1974-1978 estimates of landings for Oregon from Ali. Note this differs
+#slightly from 2021 model values, and we are not sure why. 2021 model obtained these
+#from 2017 model. 
+or_74to78 <- read.csv(
+  file.path(dir,"data-raw", "Recreational", "OR_Lingcod_1974_1978_sportlandings.csv")) |>
+  dplyr::rename(year = "X", retained_mt = "Final.Landings..mt.")
+or_74to78$stock = "north"
+or_74to78$fleet = "OR_rec"
+or_74to78$source = "earlyhistOR"
 
 
 
@@ -436,6 +450,9 @@ catch_rec <- dplyr::bind_rows(
     dplyr::rename(catch = retained_mt) |>
     dplyr::select(all_of(var_names)),
   hist_or_catch |> 
+    dplyr::rename(catch = retained_mt) |>
+    dplyr::select(all_of(var_names)),
+  or_74to78 |>
     dplyr::rename(catch = retained_mt) |>
     dplyr::select(all_of(var_names)),
   mrfss_catch |> 
