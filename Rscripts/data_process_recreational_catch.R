@@ -229,25 +229,11 @@ mrfss_catch <- catch_mrfss |>
   ) |>
   data.frame()
 
-#Summarize by year, and state and add stock split
-mrfss_catch <- catch_mrfss |> 
-  dplyr::group_by(year, state) |>
-  dplyr::summarize("total_mt" = sum(WGT_AB1, na.rm = TRUE) / 1000) |>
-  dplyr::mutate(
-    total_mt_north = dplyr::case_when(
-      state == "CA" ~ total_mt * albin_prop,
-      TRUE ~ total_mt),
-    total_mt_south = dplyr::case_when(
-      state == "CA" ~ total_mt * (1 - albin_prop),
-      TRUE ~ NA),
-    source = dplyr::case_when(
-      state == "CA" ~ "mrfss_albin",
-      TRUE ~ "mrfss")
-  ) |>
-  data.frame()
-
-#Split out whatever mrfss_catch variable is used above to a longer dataframe
-mrfss_catch <- mrfss_catch |> 
+#--------------------------------------------------------#
+#Fill in gaps in PC sampling - Use aggregate dataframe with modes
+#--------------------------------------------------------#
+#1. Convert to long dataframe so can plot
+mrfss_catch_long <- mrfss_catch |> 
   dplyr::select(-total_mt) |> #need to remove this so that can pivot longer with stock specific values
   tidyr::pivot_longer(
     cols = c(total_mt_north, total_mt_south),
@@ -257,8 +243,110 @@ mrfss_catch <- mrfss_catch |>
   ) |>
   dplyr::mutate(fleet = paste0(state, "_rec")) |>
   data.frame()
-  
-##TODO: Interpolate any missing values
+
+#2. Plot catches to highlight any gaps in 1990-1992 or 1993-1995. Also in 2004
+#See https://github.com/pfmc-assessments/CA_quillback_rockfish_2025/issues/25
+ggplot(mrfss_catch_long, aes(x = year, y = total_mt, fill = mode)) +
+  geom_bar(stat = "identity") +
+  facet_wrap(~fleet + stock)
+
+#There are gaps in 1990-1992 for all modes, and in 1993-1995 for PC (though there 
+#is some sampling). Sampling started in 1996 north of San Luis Obispo in 1996, 
+#and 1993 south, though mpt sure why there are some estimates in north for 1993-1995. 
+#Main point is, need to correct. Easiest choice is to replace existing PC estimates
+#in 1993-1995, and like for Canary 2023, apply a ratio of PC:PR based on all
+#years and fill. Then use interpolation for 1990-1992. 
+
+#3. Convert to wide dataframe so can calculate PC:PR ratio for 1993-1995
+mrfss_catch_wide <- mrfss_catch |>
+  dplyr::select(year, state, mode, total_mt) |>
+  tidyr::pivot_wider(
+    id_cols = c(year, state),
+    names_from = mode,
+    values_from = total_mt
+  ) |>
+  dplyr::mutate(pcpr_ratio = PC/PR)
+mean_ratio <- mean(mrfss_catch_wide$pcpr_ratio, na.rm = TRUE) #0.455
+
+plot(y = mrfss_catch_wide$pcpr_ratio, x = mrfss_catch_wide$year,
+     xlab = "Year", ylab = "Ratio of PC to PR removals",
+     type = "b")
+abline(h = mean_ratio, lwd = 2)
+
+#4. Add adjusted PC estimates for 1993-1995 based on PR estimates times the PC:PR ratio
+adj_pc_rows <- which(mrfss_catch$year %in% c(1993:1995) & mrfss_catch$mode %in% c("PC"))
+adj_pr_rows <- which(mrfss_catch$year %in% c(1993:1995) & mrfss_catch$mode %in% c("PR"))
+
+newPC <- mrfss_catch[adj_pr_rows, c("total_mt", "total_mt_north", "total_mt_south")] * mean_ratio
+mrfss_catch[adj_pc_rows, c("total_mt", "total_mt_north", "total_mt_south")] <- newPC
+mrfss_catch[adj_pc_rows, "mode"] <- "PCadj"
+mrfss_catch[adj_pc_rows, "source"] <- "mrfss_albin_ratio"
+
+#5. Interpolate 1990-1992 estimates and add to dataframe
+interp_x <- c(1989, 1993)
+interp_y <- c(sum(mrfss_catch[which(mrfss_catch$year == 1989), "total_mt"]),
+              sum(mrfss_catch[which(mrfss_catch$year == 1993), "total_mt"]))
+interp_vals <- stats::approx(x = interp_x, y = interp_y, xout = c(1990:1992))
+interp_df <- data.frame(year = interp_vals$x,
+                          state = "CA",
+                          mode = "Interp",
+                          total_mt = interp_vals$y,
+                          total_mt_north = interp_vals$y * albin_prop,
+                          total_mt_south = interp_vals$y * (1 - albin_prop),
+                          source = "mrfss_albin_interp",
+                          fleet = "CA_rec")
+mrfss_catch <- dplyr::bind_rows(mrfss_catch, interp_df)
+
+#6. Convert new database to long so can replot with adjustment
+mrfss_catch_long_updated <- mrfss_catch |> 
+  dplyr::select(-total_mt) |> #need to remove this so that can pivot longer with stock specific values
+  tidyr::pivot_longer(
+    cols = c(total_mt_north, total_mt_south),
+    names_to = "stock",
+    names_prefix = "total_mt_",
+    values_to = "total_mt"
+  ) |>
+  dplyr::mutate(fleet = paste0(state, "_rec")) |>
+  data.frame()
+
+ggplot(mrfss_catch_long_updated, aes(x = year, y = total_mt, fill = mode)) +
+  geom_bar(stat = "identity") +
+  facet_wrap(~fleet + stock)
+
+#--------------------Done with filling in MRFSS gaps---------------------------#
+
+#Summarize across modes, accounting for gaps filled in the above
+mrfss_catch <- mrfss_catch |>
+  dplyr::group_by(year, state) |>
+  dplyr::summarize("total" = sum(total_mt, na.rm = TRUE),
+                   "total_mt_north" = sum(total_mt_north, na.rm = TRUE),
+                   "total_mt_south" = sum(total_mt_south, na.rm = TRUE)) |>
+  dplyr::mutate(
+    source = dplyr::case_when(
+      year %in% c(1990:1992) ~ "interpolate",
+      year %in% c(1993:1995) ~ "mrfss_albin_ratio",
+      TRUE ~ "mrfss_albin"),
+    fleet = "CA_rec"
+  ) |>
+  data.frame()
+
+# #Summarize by year, and state and add stock split
+# mrfss_catch <- catch_mrfss |>
+#   dplyr::group_by(year, state) |>
+#   dplyr::summarize("total_mt" = sum(WGT_AB1, na.rm = TRUE) / 1000) |>
+#   dplyr::mutate(
+#     total_mt_north = dplyr::case_when(
+#       state == "CA" ~ total_mt * albin_prop,
+#       TRUE ~ total_mt),
+#     total_mt_south = dplyr::case_when(
+#       state == "CA" ~ total_mt * (1 - albin_prop),
+#       TRUE ~ NA),
+#     source = dplyr::case_when(
+#       state == "CA" ~ "mrfss_albin",
+#       TRUE ~ "mrfss")
+#   ) |>
+#   data.frame()
+
 
 
 ## Historical reconstruction processing ---------------------------------------
