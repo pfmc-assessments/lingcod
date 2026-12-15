@@ -13,10 +13,10 @@
 #1. Work from recfintools package, though use same historical catch recon for
 # CA from 2021. What this means is that recent WA catch is now in weight. 
 #2. Simplify the processing for catch, which was previously all in doc/catch.rmd
+#3. Filled in gaps for 1990-1992 and also 1993-1995 for CA
+#4. Added COVID era additions to 2020 for CA
 
 #TO DO
-#1. Add SEBS data to oregon
-#2. Add COVID era additions to CA
 #3. Fill in any gaps
 
 ###############################################################################-
@@ -309,16 +309,19 @@ mrfss_catch_long_updated <- mrfss_catch |>
   dplyr::mutate(fleet = paste0(state, "_rec")) |>
   data.frame()
 
-ggplot(mrfss_catch_long_updated, aes(x = year, y = total_mt, fill = mode)) +
+gg <- ggplot(mrfss_catch_long_updated, aes(x = year, y = total_mt, fill = mode)) +
   geom_bar(stat = "identity") +
   facet_wrap(~fleet + stock)
+ggplot2::ggsave(gg, filename = file.path(dir, "data_output", "Recreational", "mrfss_catch_gaps_fill.png"),
+                  height = 4, width = 6)
 
 #--------------------Done with filling in MRFSS gaps---------------------------#
 
-#Summarize across modes, accounting for gaps filled in the above
+
+#Summarize across the modes, accounting for gaps filled in the above and make long
 mrfss_catch <- mrfss_catch |>
   dplyr::group_by(year, state) |>
-  dplyr::summarize("total" = sum(total_mt, na.rm = TRUE),
+  dplyr::summarize("total_mt" = sum(total_mt, na.rm = TRUE),
                    "total_mt_north" = sum(total_mt_north, na.rm = TRUE),
                    "total_mt_south" = sum(total_mt_south, na.rm = TRUE)) |>
   dplyr::mutate(
@@ -330,22 +333,16 @@ mrfss_catch <- mrfss_catch |>
   ) |>
   data.frame()
 
-# #Summarize by year, and state and add stock split
-# mrfss_catch <- catch_mrfss |>
-#   dplyr::group_by(year, state) |>
-#   dplyr::summarize("total_mt" = sum(WGT_AB1, na.rm = TRUE) / 1000) |>
-#   dplyr::mutate(
-#     total_mt_north = dplyr::case_when(
-#       state == "CA" ~ total_mt * albin_prop,
-#       TRUE ~ total_mt),
-#     total_mt_south = dplyr::case_when(
-#       state == "CA" ~ total_mt * (1 - albin_prop),
-#       TRUE ~ NA),
-#     source = dplyr::case_when(
-#       state == "CA" ~ "mrfss_albin",
-#       TRUE ~ "mrfss")
-#   ) |>
-#   data.frame()
+mrfss_catch <- mrfss_catch |> 
+  dplyr::select(-total_mt) |> #need to remove this so that can pivot longer with stock specific values
+  tidyr::pivot_longer(
+    cols = c(total_mt_north, total_mt_south),
+    names_to = "stock",
+    names_prefix = "total_mt_",
+    values_to = "total_mt"
+  ) |>
+  dplyr::mutate(fleet = paste0(state, "_rec")) |>
+  data.frame()
 
 
 
@@ -425,6 +422,8 @@ hist_or_catch <- hist_or_catch |>
 #Combine all the various datasets into a single dataset. For the .rda, use only
 #a subset of the variables. Convert the columns names for catch in weight to a 
 #single "catch" term
+#Note that we exclude the 1980 MRFSS estimate for CA here, and instead use the 1980
+#estimate from the 2021 model for CA
 ##
 var_names <- c("year", "stock", "fleet", "catch", "source")
 
@@ -438,6 +437,7 @@ catch_rec <- dplyr::bind_rows(
     dplyr::rename(catch = retained_mt) |>
     dplyr::select(all_of(var_names)),
   mrfss_catch |> 
+    dplyr::filter(year > 1980) |> 
     dplyr::rename(catch = total_mt) |>
     dplyr::select(all_of(var_names)),
   rec_catch |> 
@@ -452,12 +452,23 @@ catch_rec <- dplyr::bind_rows(
 ) |>  
   dplyr::arrange(stock, fleet, year)
 
+#Now add across sources that have the same year
+out <- catch_rec %>%
+  dplyr::group_by(year, stock, fleet) %>%
+  dplyr::summarise(
+    catch = sum(catch, na.rm = TRUE),
+    source = paste(unique(source), collapse = "_")
+  ) |>
+  dplyr::arrange(stock, fleet, year) |>
+  data.frame()
+
 
 ##
 #Fill in any remaining gaps
 ##
 
-#TO DO: Fill in gaps if not done above
+#Replace the 2004 estimate from MRFSS with an interpolate estimate from 2003 and 2005
+#The reason is that the MRFSS 2004 estimate 
 
 
 ##
