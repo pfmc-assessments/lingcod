@@ -11,13 +11,15 @@
 
 #Notable changes from last assessment
 #1. Work from recfintools package, though use same historical catch recon for
-# CA from 2021. What this means is that recent WA catch is now in weight. 
+# CA from 2021. What this means is that recent WA catch is now in weight, and 
+# calculations for converting OR to weight differ from previous. 
 #2. Simplify the processing for catch, which was previously all in doc/catch.rmd
-#3. Filled in gaps for 1990-1992 and also 1993-1995 for CA
-#4. Added COVID era additions to 2020 for CA
+#3. Filled in gaps for sampling PC in 1993-1995 for CA.
+#4. Added COVID era additions to 2020 for CA.
 
 #TO DO
-#3. Fill in any gaps
+#1. Add discard amoutns to historical OR and historical WA if they exist. 
+#2. Update OR amounts in 1974-1978, which were taken from 2017 assessment in 2021
 
 ###############################################################################-
 # Set up objects and file paths -----------------------
