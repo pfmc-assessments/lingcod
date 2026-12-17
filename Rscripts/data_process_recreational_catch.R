@@ -29,7 +29,7 @@
 ###############################################################################-
 
 #Install the recfintools package from github
-remotes::install_github("pfmc-assessments/recfintools")
+remotes::install_github("pfmc-assessments/recfintools@0.1.1")
 library(recfintools)
 
 #Load all lingcod package files
@@ -266,12 +266,14 @@ ggplot(mrfss_catch_long, aes(x = year, y = total_mt, fill = mode)) +
 
 #There are gaps in 1990-1992 for all modes, and in 1993-1995 for PC (though there 
 #is some sampling). Sampling started in 1996 north of San Luis Obispo in 1996, 
-#and 1993 south, though mpt sure why there are some estimates in north for 1993-1995. 
-#Main point is, need to correct. Easiest choice is to replace existing PC estimates
+#and 1993 south, though not sure why there are some estimates in north for 1993-1995. 
+#Main point is, need to correct. One choice is to replace existing PC estimates
 #in 1993-1995, and like for Canary 2023, apply a ratio of PC:PR based on all
 #years and fill. Then use interpolation for 1990-1992. 
 
-#3. Convert to wide dataframe so can calculate PC:PR ratio for 1993-1995
+#3. Convert to wide dataframe so can calculate PC:PR ratio to apply to 1993-1995.
+#When calculating the ratio, dont include 1993-1995 because those are the odd
+#years we are trying to correct. 
 mrfss_catch_wide <- mrfss_catch |>
   dplyr::select(year, state, mode, total_mt) |>
   tidyr::pivot_wider(
@@ -280,12 +282,13 @@ mrfss_catch_wide <- mrfss_catch |>
     values_from = total_mt
   ) |>
   dplyr::mutate(pcpr_ratio = PC/PR)
-mean_ratio <- mean(mrfss_catch_wide$pcpr_ratio, na.rm = TRUE) #0.455
+mean_ratio <- mean(mrfss_catch_wide[!mrfss_catch_wide$year %in% c(1993:1995), ]$pcpr_ratio, na.rm = TRUE)
 
 plot(y = mrfss_catch_wide$pcpr_ratio, x = mrfss_catch_wide$year,
      xlab = "Year", ylab = "Ratio of PC to PR removals",
      type = "b")
 abline(h = mean_ratio, lwd = 2)
+text(x = 1990, y = 0.8, "Overall average excludes 1993-1995 low points")
 
 #4. Add adjusted PC estimates for 1993-1995 based on PR estimates times the PC:PR ratio
 adj_pc_rows <- which(mrfss_catch$year %in% c(1993:1995) & mrfss_catch$mode %in% c("PC"))
