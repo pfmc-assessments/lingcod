@@ -24,21 +24,13 @@ ling_inputs <- get_inputs_ling(
   area = "s", 
   dir = "models/models from previous years/2021.s.018.001_fixTri3")
 
-#### Helper objects - Some holdover from 2021 script but keeping here.
-#Can clean up later
-text_40degrees10minutes <- "40\u00B010"
-info_season <- 7
-maxsurveydepth <- c(400, 350)
+#### Helper objects
 strata_lat <- c("WA-OR" = 46.0, "Conception" = 34.5)
 breaks_lat <- c(
   "CAN-US" = 49.0,
   "40-10" = round(40 + 10 / 60, 6),
   "US-MX" = 32.0
 )
-distributions <- c("gamma", "lognormal", "compound")
-nscutoff <- 3813.86734
-scalemt <- 2 * 2 / 1000 # 2 x 2 km grid and converted from kg to tonnes
-#data(SA3, package = "nwfscDeltaGLM") # this pkg is archived as of 2023
 
 # Globally set whether you want composition data formatted for a stock synthesis 2-sex model
 # Acts the same way as in nwfscSurvey; if FALSE, comps will be formatted for a single-sex model.
