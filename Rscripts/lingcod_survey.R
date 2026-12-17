@@ -135,22 +135,65 @@ bio.HKL$bio_data$Depth_m <- bio.HKL$bio_data$drop_depth_meters
 ## 
 # Calculate LW data from WCGBTS data pull for use throughout package -----------
 ##
-lw_ests <- nwfscSurvey::estimate_weight_length(data = bio.WCGBTS)
+lw_ests <- bio.WCGBTS |>
+  dplyr::filter(!is.na(Weight_kg), !is.na(Length_cm)) |>
+  dplyr::mutate(
+    area = dplyr::if_else(Latitude_dd < 40.16667, "South", "North")
+  ) |>
+  dplyr::group_by(area) |>
+  dplyr::group_modify(
+    ~ nwfscSurvey::estimate_weight_length(
+      data = .x,
+      col_length = "Length_cm",
+      col_weight = "Weight_kg"
+    )
+  ) |>
+  dplyr::ungroup() |>
+  as.data.frame()
+
 lw_WCGBTS = lw_ests
 usethis::use_data(lw_WCGBTS, overwrite = TRUE)
 
-old <- new <- data.frame("Length_cm" = seq(from = 10, to = 115, by = 0.1))
-old$Weight_kg <- (3.771758e-06)*(old$Length_cm^3.211904)
-new$Weight_kg <- lw_ests[3,"A"]*(new$Length_cm^lw_ests[3,"B"])
-
-ggplot(bio.WCGBTS, aes(x = Length_cm, y = Weight_kg)) +
-  geom_point() +
-  geom_line(data = old, aes(x = Length_cm, y = Weight_kg, color = "2021"), lty = 2) +
-  geom_line(data = new, aes(x = Length_cm, y = Weight_kg, color = "2027"), lty = 1) +
-  scale_color_manual(
-    name = "Assessment",
-    values = c("2027" = "red", "2021" = "red")
+# Plot old and new relationships
+#Old
+load("2021data/lw.WCGBTS.rda")
+L <- 0:120
+groups <- grep('^(North|South)_NWFSC\\.Combo_[FM]$', names(lw.WCGBTS), value = TRUE)
+old_lw <- do.call(rbind, lapply(groups, function(group) {
+  data.frame(
+    length_cm = L,
+    weight_kg = lw.WCGBTS[[group]][['a']] * L^lw.WCGBTS[[group]][['b']],
+    region = sub('_NWFSC\\.Combo_[FM]$', '', group),
+    sex = sub('^(North|South)_NWFSC\\.Combo_', '', group)
   )
+})) |>
+  dplyr::mutate(cycle = 2021)
+
+#New
+new_lw <- do.call(rbind, lapply(seq_len(nrow(lw_ests)), function(i) {
+  row <- lw_ests[i,]
+  data.frame(
+    length_cm = L,
+    weight_kg = row$A * L^row$B,
+    region = row$area,
+    sex = row$sex
+  )
+})) |> 
+  dplyr::mutate(cycle = 2027) |>
+  dplyr::filter(sex != "all")
+
+#Plot of both. M and F are from 2021, whereas male and female are from 2027
+ggplot(rbind(old_lw, new_lw), aes(x = length_cm, y = weight_kg, colour = sex, linetype = region)) +
+  geom_line(linewidth = 1.2) +
+  labs(
+    title = 'North and South NWFSC.Combo weight-length relationships',
+    x = 'Length (cm)',
+    y = 'Weight (kg)',
+    colour = 'Sex',
+    linetype = 'Region'
+  ) +
+  theme_bw()
+
 
 ###############################################################################
 # Strata for index calculation and length/age comps ---------------------------
