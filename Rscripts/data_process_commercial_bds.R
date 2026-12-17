@@ -113,26 +113,6 @@ utils::write.csv(
   row.names = FALSE
 )
 
-# This should ideally be done in the survey processing script to estimate
-# weight-at-length and create a data/rda object that would be loaded here
-# Calculate weight-at-length parameters by area and sex
-bio_data <- nwfscSurvey::pull_bio(common_name = "lingcod")
-weight_length_estimates <- bio_data |>
-  dplyr::filter(!is.na(Weight_kg), !is.na(Length_cm)) |>
-  dplyr::mutate(
-    area = dplyr::if_else(Latitude_dd < 40.16667, "South", "North")
-  ) |>
-  dplyr::group_by(area) |>
-  dplyr::group_modify(
-    ~ nwfscSurvey::estimate_weight_length(
-      data = .x,
-      col_length = "Length_cm",
-      col_weight = "Weight_kg"
-    )
-  ) |>
-  dplyr::ungroup() |>
-  as.data.frame()
-
 # Read in the catch file
 catch_formatted_north <- data_landings_commercial_by_state |>
   dplyr::filter(area == "North") |>
@@ -163,7 +143,7 @@ process_commercial_bds(
   catch_data = catch_formatted_north,
   length_bins = info_bins$length,
   age_bins = info_bins$age,
-  weight_length = weight_length_estimates |> dplyr::filter(area == "North"),
+  weight_length = lw_WCGBTS,
   max_expansion = expansion
 )
 
@@ -176,7 +156,7 @@ process_commercial_bds(
   catch_data = catch_formatted_south,
   length_bins = info_bins$length,
   age_bins = info_bins$age,
-  weight_length = weight_length_estimates |> dplyr::filter(area == "South"),
+  weight_length = lw_WCGBTS,
   max_expansion = expansion
 )
 
