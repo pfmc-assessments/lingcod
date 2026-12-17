@@ -143,7 +143,7 @@ process_commercial_bds(
   catch_data = catch_formatted_north,
   length_bins = info_bins$length,
   age_bins = info_bins$age,
-  weight_length = lw_WCGBTS,
+  weight_length = lw_WCGBTS |> dplyr::filter(area == "North"),
   max_expansion = expansion
 )
 
@@ -156,7 +156,7 @@ process_commercial_bds(
   catch_data = catch_formatted_south,
   length_bins = info_bins$length,
   age_bins = info_bins$age,
-  weight_length = lw_WCGBTS,
+  weight_length = lw_WCGBTS |> dplyr::filter(area == "South"),
   max_expansion = expansion
 )
 
