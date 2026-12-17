@@ -4,8 +4,6 @@
 # Components copied from \doc\catch.Rmd from 2021 and moved here. 
 # These were then Updated based on recfintools package for 2027 cycle. 
 #
-# Results are saved in ..\data-raw\catch.RData <- update location as necessary
-#
 # Created by Brian Langseth
 ############################################################################################-
 
@@ -22,7 +20,6 @@
 #TO DO
 #1. Add discard amounts to historical OR and historical WA if they exist. Add
 # to 1990 - 2004 for Washington.
-#2. Update OR amounts in 1974-1978, which were taken from 2017 assessment in 2021
 
 ###############################################################################-
 # Set up objects and file paths -----------------------
