@@ -373,7 +373,8 @@ hist_wa_catch <- catch_hist$WA |>
   dplyr::group_by(year, state, mode) |>
   dplyr::summarize("total_n" = sum(RETAINED_NUM, na.rm = TRUE)) |>
   dplyr::mutate(
-    calc_w_mt = lw_WCGBTS[lw_WCGBTS$sex == "all", "A"] * (mean_len_wa)^(lw_WCGBTS[lw_WCGBTS$sex == "all", "B"]) / 1000,
+    calc_w_mt = lw_WCGBTS[lw_WCGBTS$sex == "all" & lw_WCGBTS$area == "North", "A"] * 
+      (mean_len_wa)^(lw_WCGBTS[lw_WCGBTS$sex == "all" & lw_WCGBTS$area == "North", "B"]) / 1000,
     retained_mt = total_n * calc_w_mt,
     source = "histWA",
     stock = "north",
