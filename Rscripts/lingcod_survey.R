@@ -132,6 +132,26 @@ names(bio.HKL$bio_data)[names(bio.HKL$bio_data) == "length_cm"] <- "Length_cm"
 bio.HKL$bio_data$Latitude_dd <- bio.HKL$bio_data$drop_latitude_degrees
 bio.HKL$bio_data$Depth_m <- bio.HKL$bio_data$drop_depth_meters
 
+## 
+# Calculate LW data from WCGBTS data pull for use throughout package -----------
+##
+lw_ests <- nwfscSurvey::estimate_weight_length(data = bio.WCGBTS)
+lw_WCGBTS = lw_ests
+usethis::use_data(lw_WCGBTS, overwrite = TRUE)
+
+old <- new <- data.frame("Length_cm" = seq(from = 10, to = 115, by = 0.1))
+old$Weight_kg <- (3.771758e-06)*(old$Length_cm^3.211904)
+new$Weight_kg <- lw_ests[3,"A"]*(new$Length_cm^lw_ests[3,"B"])
+
+ggplot(bio.WCGBTS, aes(x = Length_cm, y = Weight_kg)) +
+  geom_point() +
+  geom_line(data = old, aes(x = Length_cm, y = Weight_kg, color = "2021"), lty = 2) +
+  geom_line(data = new, aes(x = Length_cm, y = Weight_kg, color = "2027"), lty = 1) +
+  scale_color_manual(
+    name = "Assessment",
+    values = c("2027" = "red", "2021" = "red")
+  )
+
 ###############################################################################
 # Strata for index calculation and length/age comps ---------------------------
 ###############################################################################
