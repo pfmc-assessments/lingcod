@@ -335,7 +335,7 @@ mrfss_catch_long_updated <- mrfss_catch |>
   dplyr::mutate(fleet = paste0(state, "_rec")) |>
   data.frame()
 
-gg <- ggplot(mrfss_catch_long_updated, aes(x = year, y = total_mt, fill = mode)) +
+ggplot(mrfss_catch_long_updated, aes(x = year, y = total_mt, fill = mode)) +
   geom_bar(stat = "identity") +
   facet_wrap(~fleet + stock)
 ggplot2::ggsave(gg, filename = file.path(dir, "data_output", "Recreational", "mrfss_catch_gaps_fill.png"),
@@ -465,7 +465,7 @@ hist_or_catch <- catch_hist$OR |>
                 fleet = paste0(state, "_rec")) |>
   data.frame()
 
-#Now combine over mode since total in weight in provided. Historical estimates 
+#Now combine over mode since total in weight is provided. Historical estimates 
 #are retained only.
 hist_or_catch <- hist_or_catch |>
   dplyr::group_by(year, state) |>
@@ -569,6 +569,58 @@ data_recreational_catch <- out
 usethis::use_data(data_recreational_catch, overwrite = TRUE)
 
 write.csv(data_recreational_catch, file.path(dir, "data_output", "Recreational", "catch_recreational.csv"))
+
+
+############################################################################################-
+#
+# Compare amounts with previous (2021) assessment----------------
+#
+############################################################################################-
+
+#Obtain catch time series from previous assessment
+baseN <- get_inputs_ling(
+  area = "n",
+  dir = "models/models from previous years/2021.n.023.001_fixWAreccatchhistory"
+)
+baseS <- ling_inputs <- get_inputs_ling(
+  area = "s", 
+  dir = "models/models from previous years/2021.s.018.001_fixTri3")
+
+wa_2021 <- baseN$dat$catch[baseN$dat$catch$fleet == get_fleet("Rec_WA")$num, c("year", "catch")]
+or_2021 <- baseN$dat$catch[baseN$dat$catch$fleet == get_fleet("Rec_OR")$num, c("year", "catch")]
+caN_2021 <- baseN$dat$catch[baseN$dat$catch$fleet == get_fleet("Rec_CA")$num, c("year", "catch")]
+caS_2021 <- baseS$dat$catch[baseS$dat$catch$fleet == get_fleet("Rec_CA")$num, c("year", "catch")]
+
+#Set up individual values for 2027 by fleet
+wa_2027 <- out |> dplyr::filter(fleet == "WA_rec")
+or_2027 <- out |> dplyr::filter(fleet == "OR_rec")
+caN_2027 <- out |> dplyr::filter(fleet == "CA_rec", stock == "north")
+caS_2027 <- out |> dplyr::filter(fleet == "CA_rec", stock == "south")
+
+#Plot differences
+ggplot(data = out, aes(x = year, y = catch, color = paste0(stock, "_", fleet))) +
+  geom_line(lty = 2) + 
+  labs(color = "Fleet") +
+  geom_line(data = caN_2021, aes(x = year, y = catch, color = "north_CA_rec"), lty = 1) +
+  geom_line(data = caS_2021, aes(x = year, y = catch, color = "south_CA_rec"), lty = 1) +
+  geom_line(data = or_2021, aes(x = year, y = catch, color = "north_OR_rec"), lty = 1) +
+  geom_line(data = wa_2021, aes(x = year, y = catch, color = "north_WA_rec"), lty = 1)
+ggplot2::ggsave(filename = file.path(dir, "data_output", "Recreational", "rec_catch_comparisons.png"),
+                height = 4, width = 6)
+
+#Calculate so can exact differences
+or_comb <- dplyr::left_join(or_2027, or_2021, by = "year") |>
+  dplyr::rename(catch_2027 = "catch.x", catch_2021 = "catch.y") |>
+  dplyr::mutate(diff = catch_2027-catch_2021)
+wa_comb <- dplyr::left_join(wa_2027, wa_2021, by = "year") |>
+  dplyr::rename(catch_2027 = "catch.x", catch_2021 = "catch.y")  |>
+  dplyr::mutate(diff = catch_2027-catch_2021)
+caN_comb <- dplyr::left_join(caN_2027, caN_2021, by = "year") |>
+  dplyr::rename(catch_2027 = "catch.x", catch_2021 = "catch.y") |>
+  dplyr::mutate(diff = catch_2027-catch_2021)
+caS_comb <- dplyr::left_join(caS_2027, caS_2021, by = "year") |>
+  dplyr::rename(catch_2027 = "catch.x", catch_2021 = "catch.y") |>
+  dplyr::mutate(diff = round(catch_2027-catch_2021,2))
 
 
 #------------------------------------------------------------------------------#
