@@ -16,17 +16,14 @@
 #4. Added COVID era additions to 2020 for CA.
 #5. Used 1974-1978 OR landings directly from Ali, which are slightly different
 # from those pulled from the 2021 model
-
-#TO DO
-#1. Add discard amounts to historical OR and historical WA if they exist. Add
-# to 1990 - 2004 for Washington.
+#6. Apply discard estimates as ratios of reatined fish for historical years. 
 
 ###############################################################################-
 # Set up objects and file paths -----------------------
 ###############################################################################-
 
 #Install the recfintools package from github
-remotes::install_github("pfmc-assessments/recfintools@0.1.1")
+remotes::install_github("pfmc-assessments/recfintools@v0.1.1")
 library(recfintools)
 
 #Load all lingcod package files
@@ -195,6 +192,21 @@ rec_catch <- catch_recent |>
   data.frame()
 
 
+##
+#Explore ratios of dead discards to retained to approximate a historical dead 
+#discard proportion.
+##
+#Ended up using MRFSS values (see below)
+discard_ratios_recfin <- rec_catch |>
+  dplyr::mutate(dd_to_retain_ratio = dead_discard_mt/retain_mt,
+                stock_state = paste0(state, "_", stock))
+ggplot(discard_ratios_recfin, aes(x = year, y = dd_to_retain_ratio, color = stock_state)) +
+  geom_line() +
+  geom_point() +
+  ylab("Ratio of dead discards to retained") + 
+  ggtitle("RecFIN estimates to approximate a past discard amount")
+
+
 ## MRFSS processing --------------------------------------------------
 
 ##
@@ -359,6 +371,44 @@ mrfss_catch <- mrfss_catch |>
   data.frame()
 
 
+##
+#Explore ratios of dead discards to retained to approximate a historical dead 
+#discard proportion.
+##
+#Need to get original data that includes Oregon and Washington so repull and 
+#set clean = TRUE
+mrfss_discard_dat <- get(load(file.path(dir, "data-raw", "Recreational", "RecFIN.LINGCOD.Catch.MRFSS.15.Oct.2026.Rdata")))
+mrfss_discard_dat <- recfintools::clean_catch(data = mrfss_discard_dat, clean = FALSE, verbose = TRUE)
+mrfss_discard_dat <- mrfss_discard_dat |>
+  dplyr::filter(!remove %in% c("area"))
+
+mrfss_discard_dat_agg <- mrfss_discard_dat |>
+  dplyr::group_by(year, state) |>
+  dplyr::summarize("total_mt" = sum(WGT_AB1, na.rm = TRUE) / 1000,
+                   "B1" = sum(ESTHARV, na.rm = TRUE),
+                   "A" = sum(ESTCLAIM, na.rm = TRUE),
+                   "Landing" = sum(LANDING, na.rm = TRUE),
+                   "B2" = sum(ESTREL, na.rm = TRUE),
+                   "AB1" = A+B1,
+                   "B1_A" = B1 / A,
+                   "B2_A" = B2 / A)
+
+mean_ratio80_89 <- mrfss_discard_dat_agg |>
+  dplyr::filter(year < 1990) |>
+  dplyr::group_by(state) |>
+  dplyr::summarize("ratio" = mean(B1_A))
+
+ggplot(mrfss_discard_dat_agg, aes(x = year, y = B1_A, color = state)) +
+  geom_line() +
+  geom_point() +
+  geom_segment(data = mean_ratio80_89, aes(x = 1980, xend = 1989, y = ratio, color = state)) +
+  scale_color_manual(values = c("#F8766D", "#00BFC4", "#C77CFF")) +
+  ylab("B1 / A")  + 
+  ggtitle("MRFSS estimates to approximate a past discard amount") +
+  annotate(geom = "text", x = 1990, y = mean_ratio80_89$ratio, 
+           label = round(mean_ratio80_89$ratio, 2),
+           color = c("#F8766D", "#00BFC4", "#C77CFF"))
+
 
 ## Historical reconstruction processing ---------------------------------------
 
@@ -381,8 +431,6 @@ hist_wa_catch <- catch_hist$WA |>
     fleet = paste0(state, "_rec")
   ) |>
   data.frame()
-
-#TODO: Add dead discard estimates. 
 
 
 ##
@@ -423,9 +471,6 @@ hist_or_catch <- hist_or_catch |>
                 stock = "north",
                 fleet = paste0(state, "_rec")) |>
   data.frame()
-
-#TODO: Add dead discard estimates. 
-
 
 
 ############################################################################################-
@@ -498,8 +543,20 @@ out[which(out$year == 2004 & out$fleet == "CA_rec"), "source"] <- "interpolate"
 ##
 #Add discards
 ##
+#Use ratios of dead discards to retained for historical California (1929-1980),
+#historical Oregon (1974-2000), and historical Washington (1967-1989), and years
+#from recfin in Washington where released information is not available (1990-2004).
+out[which(out$year %in% c(1929:1980) & out$fleet == "CA_rec"), "catch"] <- 
+  round(mean_ratio80_89[which(mean_ratio80_89$state %in% "CA"), "ratio"], 2) *
+  out[which(out$year %in% c(1929:1980) & out$fleet == "CA_rec"), "catch"]
 
-#TO DO: Add discards to estimates that dont have discards included. Just for HistOr and HistWA
+out[which(out$year %in% c(1974:2000) & out$fleet == "OR_rec"), "catch"] <- 
+  round(mean_ratio80_89[which(mean_ratio80_89$state %in% "OR"), "ratio"], 2) *
+  out[which(out$year %in% c(1974:2000) & out$fleet == "OR_rec"), "catch"]
+
+out[which(out$year %in% c(1967:2004) & out$fleet == "WA_rec"), "catch"] <- 
+  round(mean_ratio80_89[which(mean_ratio80_89$state %in% "WA"), "ratio"], 2) * 
+  out[which(out$year %in% c(1967:2004) & out$fleet == "WA_rec"), "catch"] 
 
 
 ##
