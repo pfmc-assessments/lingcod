@@ -550,15 +550,15 @@ out[which(out$year == 2004 & out$fleet == "CA_rec"), "source"] <- "interpolate"
 #historical Oregon (1974-2000), and historical Washington (1967-1989), and years
 #from recfin in Washington where released information is not available (1990-2004).
 out[which(out$year %in% c(1929:1980) & out$fleet == "CA_rec"), "catch"] <- 
-  (1 + round(mean_ratio80_89[which(mean_ratio80_89$state %in% "CA"), "ratio"], 2)) *
+  as.numeric(1 + round(mean_ratio80_89[which(mean_ratio80_89$state %in% "CA"), "ratio"], 2)) *
   out[which(out$year %in% c(1929:1980) & out$fleet == "CA_rec"), "catch"]
 
 out[which(out$year %in% c(1974:2000) & out$fleet == "OR_rec"), "catch"] <- 
-  (1 + round(mean_ratio80_89[which(mean_ratio80_89$state %in% "OR"), "ratio"], 2)) *
+  as.numeric(1 + round(mean_ratio80_89[which(mean_ratio80_89$state %in% "OR"), "ratio"], 2)) *
   out[which(out$year %in% c(1974:2000) & out$fleet == "OR_rec"), "catch"]
 
 out[which(out$year %in% c(1967:2004) & out$fleet == "WA_rec"), "catch"] <- 
-  (1 + round(mean_ratio80_89[which(mean_ratio80_89$state %in% "WA"), "ratio"], 2)) * 
+  as.numeric(1 + round(mean_ratio80_89[which(mean_ratio80_89$state %in% "WA"), "ratio"], 2)) * 
   out[which(out$year %in% c(1967:2004) & out$fleet == "WA_rec"), "catch"] 
 
 
@@ -569,7 +569,6 @@ data_recreational_catch <- out
 usethis::use_data(data_recreational_catch, overwrite = TRUE)
 
 write.csv(data_recreational_catch, file.path(dir, "data_output", "Recreational", "catch_recreational.csv"))
-
 
 
 #------------------------------------------------------------------------------#
