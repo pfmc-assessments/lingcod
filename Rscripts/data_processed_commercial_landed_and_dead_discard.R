@@ -50,7 +50,6 @@ data_gemm_dead_discard <- dplyr::left_join(gemm_fleets, gemm, by = "sector") |>
 # Pikitch discard rates collected off OR
 pikitch <- 0
 # EDCP 1996-1998 off Oregon waters
-#edcp <- 0.10
 edcp <- c(
   "1996" = 0.03,
   "1997" = 0.05,
@@ -114,7 +113,6 @@ data_discard_rates <- dplyr::full_join(
     # Assume the same rates for the north and south
     discard_rate_applied = dplyr::case_when(
       year %in% 1999:2001 ~ ave_wcgop_rate,
- #     year %in% c(1996:1998) & fleet == "TW" ~ edcp,
       year %in% 1996:1998 & fleet == "TW" ~ edcp[as.character(year)],
       year < 1998 & fleet == "FG" & area == "North" ~ 0,
       year < 1998 & fleet == "FG" & area == "South" ~ 0,
